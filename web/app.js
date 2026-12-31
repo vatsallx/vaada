@@ -23,7 +23,7 @@ const getJson = (url, init) => fetch(url, init).then((r) => r.json());
 
 // Swap the whole view, letting the browser carry the ticker from one to the other.
 function swap(render) {
-  if (!document.startViewTransition || calm) { render(); return; }
+  if (!document.startViewTransition || calm || !app.firstElementChild) { render(); return; } // the first view has nothing to move from
   const t = document.startViewTransition(render);
   // a hidden tab skips the animation; the view has still been swapped
   for (const p of [t.ready, t.finished, t.updateCallbackDone]) p?.catch(() => {});
