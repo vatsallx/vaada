@@ -38,7 +38,7 @@ main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 0 28px; 
 .suggest li { opacity: 0; transform: translateY(10px); animation: rise 0.6s var(--ease) forwards; animation-delay: calc(var(--i) * 60ms + 120ms); }
 .suggest button { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; width: 100%; padding: 12px 16px; border-radius: 14px; text-align: left; transition: background 0.25s var(--ease), transform 0.3s var(--ease); }
 .suggest button b { font-weight: 600; letter-spacing: -0.01em; }
-.suggest button span { color: var(--grey); font-size: 15px; }
+.suggest button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--grey); font-size: 15px; }
 .suggest li.on button, .suggest button:hover { background: var(--wash); }
 .suggest button:active { transform: scale(0.98); }
 @keyframes rise { to { opacity: 1; transform: none; } }
