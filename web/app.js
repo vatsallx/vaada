@@ -244,11 +244,14 @@ function result() {
     return `<p class="fact">${esc(p.outcome)}</p>` + p.did.map(proof).join("");
   };
 
+  // what has been settled comes first, what is still open after it; each newest first
+  const settled = d.promises.filter((p) => p.status !== "pending"), open = d.promises.filter((p) => p.status === "pending");
   let last = "";
-  const rows = d.promises.map((p, i) => {
+  const rows = [...settled, ...open].map((p, i, all) => {
+    const turn = i > 0 && i === settled.length, end = i === all.length - 1 || i === settled.length - 1;
     const m = month(p.said.date);
-    const label = m === last ? "" : m; last = m;
-    return `<li class="p ${p.status}${i === d.promises.length - 1 ? " last" : ""}" data-s="${p.status}"><div>
+    const label = m === last && !turn ? "" : m; last = m;
+    return `<li class="p ${p.status}${turn ? " turn" : ""}${end ? " last" : ""}" data-s="${p.status}"><div>
       <button class="row" type="button" aria-expanded="false"><time>${label}</time><span class="dot"></span><span class="claim">${esc(p.claim)}</span><span class="st">${WORD[p.status]}</span></button>
       <div class="more"><div><div class="pair">
         <div class="said"><h3>Said</h3><blockquote class="fact">${esc(p.said.quote)}</blockquote>${src(p.said)}</div>
@@ -332,6 +335,8 @@ function result() {
       return !gone;
     });
     kept.at(-1)?.classList.add("last");
+    if (!f) line.querySelector(".turn")?.previousElementSibling.classList.add("last");
+    line.classList.toggle("only", Boolean(f));
     line.classList.toggle("has-open", Boolean(line.querySelector(".p.open")));
   });
 }
