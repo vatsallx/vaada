@@ -1,7 +1,7 @@
 // node pipeline/refresh.mjs [max]
 // Re-reads the numbers behind the public site and rewrites only what changed. GitHub runs it every week (.github/workflows/numbers.yml).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { screenerPage, parseFinancials } from "./financials.mjs";
+import { screenerPage, parseFinancials } from "./screener.mjs";
 import { short } from "./short.mjs";
 
 const DOCS = new URL("../docs/", import.meta.url);

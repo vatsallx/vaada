@@ -8,6 +8,7 @@ const shareBtn = document.getElementById("share");
 const sheet = document.getElementById("sheet");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PUBLIC = "public" in document.documentElement.dataset; // the hosted copy: no server behind it to read a new company
+const LIVE = document.documentElement.dataset.live || ""; // address of the live lookup (worker/), once it is switched on
 const WORD = { kept: "Kept", missed: "Missed", dropped: "Dropped", pending: "Pending" };
 const ORDER = ["kept", "missed", "dropped", "pending"];
 
@@ -45,7 +46,10 @@ async function route() {
   if (built.has(ticker)) { await show(ticker); return; }
   page = null;
   if (PUBLIC) {
-    const n = await fetch(`${BASE}/numbers/${encodeURIComponent(ticker)}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const read = (url, ms) => fetch(url, { signal: AbortSignal.timeout(ms) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    let n = await read(`${BASE}/numbers/${encodeURIComponent(ticker)}.json`, 8000);
+    // no saved copy, or one from before today: read it from Screener now, and fall back to the saved one
+    if (LIVE && n?.fetched !== new Date().toISOString().slice(0, 10)) n = (await read(`${LIVE}/${encodeURIComponent(ticker)}`, n ? 4000 : 12000)) || n;
     swap(() => (n ? unread(hit, n) : notRead(hit)));
     return;
   }
