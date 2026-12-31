@@ -7,12 +7,12 @@ import { short } from "./short.mjs";
 const DOCS = new URL("../docs/", import.meta.url);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const load = (u) => (existsSync(u) ? JSON.parse(readFileSync(u, "utf8")) : null);
-const all = load(new URL("data/tickers.json", DOCS)).map((t) => t[0]).slice(0, Number(process.argv[2]) || Infinity);
+const all = load(new URL("data/tickers.json", DOCS)).slice(0, Number(process.argv[2]) || Infinity);
 let changed = 0, read = 0, slow = 0, errors = 0, failed = false;
 for (let i = 0; i < all.length; i++) {
-  const t = all[i], file = encodeURIComponent(t) + ".json";
+  const [t, , code] = all[i], file = encodeURIComponent(t) + ".json";
   try {
-    const f = parseFinancials(t, await screenerPage(t));
+    const f = parseFinancials(t, await screenerPage(code || t));
     read++; slow = 0; errors = 0;
     const n = short(f);
     const pageFile = new URL(`data/${file}`, DOCS), page = load(pageFile);

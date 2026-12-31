@@ -5,7 +5,7 @@ import { short } from "../pipeline/short.mjs";
 import tickers from "../docs/data/tickers.json" with { type: "json" };
 
 const SITE = "https://vatsallx.github.io";
-const known = new Set(tickers.map((t) => t[0]));
+const known = new Map(tickers.map((t) => [t[0], t[2] || t[0]])); // BSE-only companies are filed under their code
 const reply = (status, body, keep) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": SITE, "cache-control": keep ? "public, max-age=43200" : "no-store" } });
 
 export default {
@@ -20,7 +20,7 @@ export default {
     const hit = await cache?.match(key);
     if (hit) return hit;
     try {
-      const n = short(parseFinancials(ticker, await screenerPage(ticker)));
+      const n = short(parseFinancials(ticker, await screenerPage(known.get(ticker))));
       const r = reply(200, n, true);
       if (cache) ctx.waitUntil(cache.put(key, r.clone()));
       return r;

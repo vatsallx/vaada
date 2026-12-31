@@ -10,7 +10,7 @@ Then open http://localhost:4321. Needs Node 22 or later and `pdftotext` (`brew i
 
 ## What it does
 
-- Search covers every NSE-listed company, main board and SME (about 3,260). The list is NSE's public file; `node pipeline/tickers.mjs` refreshes it.
+- Search covers every NSE-listed company, main board and SME (about 3,260). The list is NSE's public file; `node pipeline/tickers.mjs` refreshes it. Companies listed only on BSE are added from Screener's published sitemap by `node pipeline/bse.mjs`, if they have reported in the last year or so.
 - A company that has been read opens at once with its promises.
 - Any other company opens with its Numbers straight away. That part uses no model: it is one page read from Screener. Its Promises tab says the calls are not read yet and offers to read them.
 - Each page has the promises (kept, missed, dropped, pending) and a Numbers view with the reported results, balance sheet, cash flow, ratios and shareholding.
@@ -46,7 +46,6 @@ Nothing reaches a page unless all of these hold. Checks 1 to 4 are plain code, n
 ## Not done
 
 - Investor presentations. Only call transcripts are read.
-- Companies listed only on BSE are not in the search.
 - A company whose calls are not on Screener, or come as scanned images, gets "No earnings calls on record".
 
 ## Public copy

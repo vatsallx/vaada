@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { RAW } from "./quotes.mjs";
-import { screenerPage, saveFinancials, UA } from "./financials.mjs";
+import { screenerPage, saveFinancials, pageId, UA } from "./financials.mjs";
 
 const [ticker, howMany = "6"] = process.argv.slice(2);
 if (!/^[A-Z0-9&-]{1,20}$/.test(ticker || "")) { console.error("usage: fetch.mjs TICKER [howMany]"); process.exit(2); }
@@ -39,7 +39,7 @@ function callDate(txt, month, year) {
   return ok.length ? { date: new Date(best).toISOString().slice(0, 10), exact: true } : { date: `${year}-${String(month + 1).padStart(2, "0")}-01`, exact: false };
 }
 
-const screener = await screenerPage(ticker);
+const screener = await screenerPage(pageId(ticker));
 const html = screener.html;
 saveFinancials(ticker, screener);
 const company = text(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] || ticker).replace(/\s+(Ltd|Limited)\.?$/i, "");
@@ -86,5 +86,5 @@ for (const { id, label, rows: options } of [...byQuarter.values()].slice(0, +how
   }
 }
 calls.sort((a, b) => a.callDate.localeCompare(b.callDate));
-writeFileSync(join(dir, "manifest.json"), JSON.stringify({ ticker, company, exchange: "NSE", source: "screener.in, PDFs from bseindia.com", calls }, null, 1));
+writeFileSync(join(dir, "manifest.json"), JSON.stringify({ ticker, company, exchange: pageId(ticker) === ticker ? "NSE" : "BSE", source: "screener.in, PDFs from bseindia.com", calls }, null, 1));
 console.log(`${ticker} (${company}): ${calls.length} calls, ${calls.filter((c) => c.quality === "poor").length} unreadable`);

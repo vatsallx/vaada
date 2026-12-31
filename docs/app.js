@@ -12,7 +12,7 @@ const LIVE = document.documentElement.dataset.live || ""; // address of the live
 const WORD = { kept: "Kept", missed: "Missed", dropped: "Dropped", pending: "Pending" };
 const ORDER = ["kept", "missed", "dropped", "pending"];
 
-let tickers = [];        // every listed company: [symbol, name]
+let tickers = [];        // every listed company: [symbol, name], and its BSE code when it is only on BSE
 let built = new Set();   // the ones whose page already exists
 let page = null;
 let poll = 0;
@@ -41,8 +41,9 @@ async function route() {
   clearTimeout(poll);
   const ticker = decodeURIComponent(location.pathname.slice(BASE.length + 1)).toUpperCase();
   if (!ticker) { page = null; swap(home); return; }
-  const hit = tickers.find((c) => c[0] === ticker);
+  const hit = tickers.find((c) => c[0] === ticker) || tickers.find((c) => c[2] === ticker);
   if (!hit) { go("/", true); return; }
+  if (hit[0] !== ticker) { go(`/${encodeURIComponent(hit[0])}`, true); return; }
   if (built.has(ticker)) { await show(ticker); return; }
   page = null;
   if (!PUBLIC) {
@@ -75,7 +76,7 @@ function home() {
     if (!t) return tickers.filter((c) => built.has(c[0])).slice(0, 6);
     const rank = (c) => {
       const name = c[1].toUpperCase();
-      if (c[0] === t) return 0;
+      if (c[0] === t || c[2] === t) return 0; // c[2]: BSE code
       if (c[0].startsWith(t)) return 1;
       if (name.startsWith(t)) return 2;
       if (name.includes(" " + t)) return 3;

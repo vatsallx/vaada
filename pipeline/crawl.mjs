@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { RAW } from "./quotes.mjs";
-import { screenerPage, saveFinancials } from "./financials.mjs";
+import { screenerPage, saveFinancials, pageId } from "./financials.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const max = Number(process.argv[2]) || Infinity;
@@ -16,7 +16,7 @@ mkdirSync(RAW, { recursive: true });
 let saved = 0, slow = 0, errors = 0;
 for (let i = 0; i < todo.length; i++) {
   const t = todo[i];
-  try { saveFinancials(t, await screenerPage(t)); saved++; slow = 0; errors = 0; }
+  try { saveFinancials(t, await screenerPage(pageId(t))); saved++; slow = 0; errors = 0; }
   catch (e) {
     if (e.status === 403) { console.log(`refused at ${t}, stopping`); break; }
     if (e.status === 429) { if (++slow > 5) { console.log("still too fast after 5 waits, stopping"); break; } await sleep(Math.max(e.after * 1000, 60000 * slow)); i--; continue; }
