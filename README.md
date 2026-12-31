@@ -51,4 +51,4 @@ Nothing reaches a page unless all of these hold. Checks 1 to 4 are plain code, n
 
 ## Public copy
 
-`node pipeline/site.mjs` writes the public site to `docs/`, which GitHub Pages serves. Every listed company can be searched there, but only those already read have promises. Screener's tables are left out because its terms do not allow public display. Transcripts and working files stay on this machine.
+`node pipeline/crawl.mjs` saves the numbers of every listed company from Screener, slowly, and can be stopped and restarted. `node pipeline/site.mjs` then writes the public site to `docs/`, which GitHub Pages serves. Every listed company can be searched there. Transcripts and working files stay on this machine.

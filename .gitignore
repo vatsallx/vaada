@@ -1,4 +1,4 @@
-# transcripts, working files and Screener tables stay on this machine
+# transcripts and working files stay on this machine
 /data/
 /web/data/
 node_modules/

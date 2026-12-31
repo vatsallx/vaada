@@ -44,7 +44,11 @@ async function route() {
   if (!hit) { go("/", true); return; }
   if (built.has(ticker)) { await show(ticker); return; }
   page = null;
-  if (PUBLIC) { swap(() => notRead(hit)); return; }
+  if (PUBLIC) {
+    const n = await fetch(`${BASE}/numbers/${encodeURIComponent(ticker)}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    swap(() => (n ? unread(hit, n) : notRead(hit)));
+    return;
+  }
   // being read right now: show where it has got to. Otherwise its numbers, which need no reading.
   const st = await getJson(`${BASE}/api/status/${encodeURIComponent(ticker)}`).catch(() => ({}));
   if (st.state === "building") { swap(() => wait(hit)); return; }
@@ -176,7 +180,7 @@ function unread(hit, n) {
       <div class="views" role="tablist"><button type="button" role="tab" data-v="numbers" aria-selected="true">Numbers</button><button type="button" role="tab" data-v="ask" aria-selected="false">Promises</button></div>
     </div>
     ${n ? numbersHtml(n, false) : `<div class="numbers" id="numbers"><h1 class="step">No numbers on record</h1></div>`}
-    <div class="ask" id="ask" hidden><h1 class="step">Calls not read yet</h1><button type="button" class="go" id="read">Connect Claude</button></div>
+    <div class="ask" id="ask" hidden><h1 class="step">Calls not read yet</h1>${PUBLIC ? "" : `<button type="button" class="go" id="read">Connect Claude</button>`}</div>
   </section>`;
   scrollTo(0, 0);
   const root = app.firstElementChild;
@@ -195,7 +199,7 @@ function unread(hit, n) {
       requestAnimationFrame(() => requestAnimationFrame(() => panels[to].classList.remove("arriving")));
     }, calm ? 0 : 220);
   });
-  document.getElementById("read").addEventListener("click", () => swap(() => wait(hit)));
+  document.getElementById("read")?.addEventListener("click", () => swap(() => wait(hit)));
 }
 
 /* result */

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { RAW } from "./quotes.mjs";
 
-export const UA = { "user-agent": "said-vs-did/0.1 (personal research tool)" };
+export const UA = { "user-agent": "vaada/0.1" };
 const SECTIONS = { quarters: "Quarterly results", "profit-loss": "Profit and loss", "balance-sheet": "Balance sheet", "cash-flow": "Cash flow", ratios: "Ratios", shareholding: "Shareholding" };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clean = (s) => s.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").replace(/\s*\+$/, "").trim();
@@ -17,6 +17,7 @@ export async function screenerPage(ticker) {
   for (const tail of ["consolidated/", ""]) {
     const url = `https://www.screener.in/company/${encodeURIComponent(ticker)}/${tail}`;
     const r = await fetch(url, { headers: UA });
+    if (r.status === 429 || r.status === 403) throw Object.assign(new Error(`Screener said ${r.status}`), { status: r.status, after: Number(r.headers.get("retry-after")) || 0 });
     if (r.ok) {
       const html = await r.text();
       // a company with no subsidiaries has an empty consolidated page
