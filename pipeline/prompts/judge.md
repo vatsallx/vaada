@@ -81,3 +81,8 @@ Write `data/work/<TICKER>/verdicts.json`:
 - `from`: every raw promise this one covers, as `<CALLID>#<n>`. Every raw promise in every call file must appear exactly once, either in some `from` or in `leftOut`.
 
 Then run `node pipeline/verify.mjs <TICKER> data/work/<TICKER>/verdicts.json` and fix everything it rejects.
+
+## Not a promise
+These never count, kept or missed: giving guidance or an outlook later, changing a disclosure, routine dividends, how a rate cut or an accounting entry works through, and hedged lines (likely, hopefully, maybe, endeavour, fair to assume). Put them in leftOut.
+The result must come from a call or a period after the promise. "On track" does not show that something started or finished.
+When a reported number leaves something out (a one-time cost, an acquisition), say so in the outcome, and check whether the guidance left it out too.
