@@ -42,3 +42,5 @@ Every promise id in verdicts.json gets exactly one result. `note` is one plain s
 These never count, kept or missed: giving guidance or an outlook later, changing a disclosure, routine dividends, how a rate cut or an accounting entry works through, and hedged lines (likely, hopefully, maybe, endeavour, fair to assume). Reject them.
 The result must come from a call or a period after the promise. "On track" does not show that something started or finished.
 When a reported number leaves something out (a one-time cost, an acquisition), say so in the outcome, and check whether the guidance left it out too.
+Forecasts of market prices or input costs (steel, coal, crude) are not promises, whether they came true or not.
+A target given as a round number is not missed by a result that rounds to it, or lands within about 2% of it. Leave those out rather than call them.

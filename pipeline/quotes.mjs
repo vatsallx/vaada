@@ -19,7 +19,9 @@ export function callText(ticker, callId) {
 
 export function quoteIsReal(ticker, callId, quote) {
   const q = squash(quote || "");
-  return q.length >= 40 && callText(ticker, callId).includes(q);
+  const text = callText(ticker, callId), at = text.indexOf(q);
+  // a short quote counts only if those words are said once in the call, so it cannot point at the wrong moment
+  return at >= 0 && (q.length >= 40 || (q.length >= 20 && text.indexOf(q, at + 1) < 0));
 }
 
 export function loadManifest(ticker) {
