@@ -19,7 +19,7 @@ for (let i = 0; i < all.length; i++) {
     const own = new URL(`numbers/${file}`, DOCS);
     const was = page ? page.numbers : load(own);
     // a page that suddenly has fewer tables is a bad read, not news
-    if (n.tables.length && n.tables.length >= (was?.tables.length || 0) && JSON.stringify(n.tables) !== JSON.stringify(was?.tables)) {
+    if (n.tables.length && n.tables.length >= (was?.tables.length || 0) && JSON.stringify([n.basis, n.tables]) !== JSON.stringify([was?.basis, was?.tables])) {
       if (page) writeFileSync(pageFile, JSON.stringify({ ...page, numbers: n })); else writeFileSync(own, JSON.stringify(n));
       changed++;
     }
