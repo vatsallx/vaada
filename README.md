@@ -1,0 +1,54 @@
+# Vaada
+
+Type an Indian listed company's ticker and see what management promised on earnings calls next to what happened.
+
+## Run
+
+    npm run dev
+
+Then open http://localhost:4321. Needs Node 22 or later and `pdftotext` (`brew install poppler`). No packages to install.
+
+## What it does
+
+- Search covers every NSE-listed company (about 2,670). The list is NSE's public file; `node pipeline/tickers.mjs` refreshes it.
+- A company that has been read opens at once with its promises.
+- Any other company opens with its Numbers straight away. That part uses no model: it is one page read from Screener. Its Promises tab says the calls are not read yet and offers to read them.
+- Each page has the promises (kept, missed, dropped, pending) and a Numbers view with the reported results, balance sheet, cash flow, ratios and shareholding.
+
+## How a company is read
+
+`node pipeline/run.mjs TICKER` does all of it. The site runs the same command when a new ticker is opened.
+
+1. `fetch.mjs` reads the company's page on screener.in, downloads the last 6 call transcripts it lists (`node pipeline/fetch.mjs TICKER 12` for more) (PDFs filed with BSE) and saves the reported numbers as `data/raw/TICKER/financials.json`.
+2. A model reads each transcript whole, once, for promises. Rules: `pipeline/prompts/extract.md`. (`VAADA_LEAN=1` first cuts the transcript with code to about a quarter; cheaper, but it misses more, so it is off.)
+3. Promises are matched to the reported numbers and to later calls, searched by key word. Rules: `pipeline/prompts/judge.md`.
+4. A separate run that did not write the verdicts tries to knock down every kept, missed and dropped one. Rules: `pipeline/prompts/audit.md`.
+5. `build.mjs` writes `web/data/TICKER.json`.
+
+All three model steps use the mid model; `VAADA_READER` and `VAADA_JUDGE` change that. Steps 2 to 4 are done by Claude Code running headless, so the `claude` command must be signed in (run `claude`, then `/login`). Without it a new ticker stops at "Claude is signed out". The six companies already in `web/data/` were read by Claude agents following the same three rule files.
+
+## What keeps it honest
+
+Nothing reaches a page unless all of these hold. Checks 1 to 4 are plain code, not a model.
+
+1. Every quote is in the transcript word for word.
+2. Every reported number is in the saved financials exactly as cited.
+3. Every promise found in a call is published, merged into another, or listed as left out with a reason. None can vanish.
+4. Kept and missed carry evidence.
+5. The audit confirmed it. Anything it doubts stays off the page.
+
+`node pipeline/verify.mjs TICKER file.json` runs checks 1 to 4 on any step 2 or step 3 file.
+
+## The headline number
+
+"9 of 18 kept" counts promises that have come due: kept, missed and dropped. Pending promises are shown but not counted.
+
+## Not done
+
+- Investor presentations. Only call transcripts are read.
+- Companies listed only on BSE are not in the search.
+- A company whose calls are not on Screener, or come as scanned images, gets "No earnings calls on record".
+
+## Public copy
+
+`node pipeline/site.mjs` writes the public site to `docs/`, which GitHub Pages serves. It holds only companies already read. Screener's tables are left out because its terms do not allow public display. Transcripts and working files stay on this machine.

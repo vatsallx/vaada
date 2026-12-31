@@ -1,0 +1,5 @@
+# transcripts, working files and Screener tables stay on this machine
+data/
+web/data/
+node_modules/
+.DS_Store

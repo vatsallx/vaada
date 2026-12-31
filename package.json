@@ -1,0 +1,9 @@
+{
+  "name": "said-vs-did",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "build": "node pipeline/build.mjs"
+  }
+}
