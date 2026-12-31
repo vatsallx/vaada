@@ -152,6 +152,7 @@ function wait([ticker, company]) {
 }
 
 /* the reported numbers, newest eight periods of each table */
+const latest = (el) => el.querySelectorAll(".scroll").forEach((x) => { x.scrollLeft = x.scrollWidth; }); // where a table is wider than the screen, open on the newest period
 function numbersHtml(n, hidden) {
   const KEEP = 8;
   const tables = n.tables.map((t) => {
@@ -186,6 +187,7 @@ function unread(hit, n) {
   const root = app.firstElementChild;
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("in")));
   const panels = { numbers: root.querySelector(".numbers"), ask: root.querySelector(".ask") };
+  latest(panels.numbers);
   let view = "numbers";
   root.querySelector(".views").addEventListener("click", (e) => {
     const to = e.target.closest("button")?.dataset.v;
@@ -195,7 +197,7 @@ function unread(hit, n) {
     panels[from].classList.add("leaving");
     setTimeout(() => {
       panels[from].hidden = true; panels[from].classList.remove("leaving");
-      panels[to].hidden = false; panels[to].classList.add("arriving");
+      panels[to].hidden = false; panels[to].classList.add("arriving"); if (to === "numbers") latest(panels[to]);
       requestAnimationFrame(() => requestAnimationFrame(() => panels[to].classList.remove("arriving")));
     }, calm ? 0 : 220);
   });
@@ -286,7 +288,7 @@ function result() {
     panels[from].classList.add("leaving");
     setTimeout(() => {
       panels[from].hidden = true; panels[from].classList.remove("leaving");
-      panels[to].hidden = false; panels[to].classList.add("arriving");
+      panels[to].hidden = false; panels[to].classList.add("arriving"); if (to === "numbers") latest(panels[to]);
       requestAnimationFrame(() => requestAnimationFrame(() => panels[to].classList.remove("arriving")));
     }, calm ? 0 : 220);
   };
