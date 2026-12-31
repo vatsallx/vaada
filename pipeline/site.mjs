@@ -1,9 +1,20 @@
 // The public copy of the site, for GitHub Pages: node pipeline/site.mjs
 // Every listed company can be searched. The ones already read have a page; the rest show the numbers crawl.mjs has saved.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from "node:fs";
+import { short } from "./short.mjs";
 
 const WEB = new URL("../web/", import.meta.url), OUT = new URL("../docs/", import.meta.url);
 const json = (f) => JSON.parse(readFileSync(new URL(`data/${f}.json`, WEB), "utf8"));
+const load = (u) => (existsSync(u) ? JSON.parse(readFileSync(u, "utf8")) : null);
+// GitHub refreshes the numbers in docs/ every week, so keep whichever copy is newer
+const numbersFor = (t) => {
+  const f = `${encodeURIComponent(t)}.json`;
+  const raw = load(new URL(`../data/raw/${encodeURIComponent(t)}/financials.json`, import.meta.url));
+  const here = load(new URL(`numbers/${f}`, OUT)) || load(new URL(`data/${f}`, OUT))?.numbers;
+  if (!raw || !Object.keys(raw.tables).length) return here || null;
+  return here && (here.fetched || "") > raw.fetched ? here : short(raw);
+};
+const numbers = new Map(json("tickers").map(([t]) => [t, numbersFor(t)]));
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(new URL("data/", OUT), { recursive: true });
 for (const f of ["app.js", "card.js", "styles.css"]) copyFileSync(new URL(f, WEB), new URL(f, OUT));
@@ -14,11 +25,9 @@ const index = json("index");
 const shell = readFileSync(new URL("index.html", WEB), "utf8").replace("<html ", "<html data-public ");
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 let figures = 0;
-// the page shows the last eight periods, so only those are sent
-const short = (n) => ({ ...n, tables: n.tables.map((t) => ({ title: t.title, periods: t.periods.slice(-8), rows: t.rows.map((r) => ({ name: r.name, values: r.values.slice(-8) })) })) });
 for (const { ticker } of index) {
   const d = json(ticker);
-  if (d.numbers) d.numbers = short(d.numbers);
+  d.numbers = numbers.get(ticker) || undefined;
   put(ticker, d);
   // GitHub answers /vaada/INFY with INFY.html, so a shared link is a real page with its own title
   const title = esc(d.due ? `${d.company}: ${d.counts.kept} of ${d.due} kept` : `${d.company}: ${d.counts.pending} pending`);
@@ -29,13 +38,9 @@ put("tickers", json("tickers"));
 for (const f of ["index.html", "404.html"]) writeFileSync(new URL(f, OUT), shell); // 404.html answers for every company without a page of its own
 mkdirSync(new URL("numbers/", OUT));
 const read = new Set(index.map((c) => c.ticker));
-for (const [t] of json("tickers")) {
-  const f = new URL(`../data/raw/${encodeURIComponent(t)}/financials.json`, import.meta.url);
-  if (read.has(t) || !existsSync(f)) continue;
-  const n = JSON.parse(readFileSync(f, "utf8"));
-  const tables = Object.values(n.tables);
-  if (!tables.length) continue;
-  writeFileSync(new URL(`numbers/${encodeURIComponent(t)}.json`, OUT), JSON.stringify(short({ source: n.source, basis: n.basis, tables })));
+for (const [t, n] of numbers) {
+  if (read.has(t) || !n) continue;
+  writeFileSync(new URL(`numbers/${encodeURIComponent(t)}.json`, OUT), JSON.stringify(n));
   figures++;
 }
 console.log(`${index.length} companies with promises, ${figures} more with numbers`);

@@ -1,0 +1,39 @@
+name: Refresh numbers
+on:
+  schedule:
+    - cron: "30 20 * * 6" # Sunday 2 am in India
+  workflow_dispatch:
+    inputs:
+      max:
+        description: Only the first N companies (for a test)
+        default: ""
+permissions:
+  contents: write
+  pages: write
+concurrency: numbers
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read the numbers
+        env:
+          MAX: ${{ inputs.max }}
+        run: node pipeline/refresh.mjs "$MAX"
+      - name: Publish what changed
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add docs
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Refresh numbers"
+          git pull -q --rebase
+          git push -q
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
