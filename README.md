@@ -6,7 +6,7 @@ Type an Indian listed company's ticker and see what management promised on earni
 
     npm run dev
 
-Then open http://localhost:4321. Needs Node 22 or later and `pdftotext` (`brew install poppler`). No packages to install.
+Then open http://localhost:4321. Needs Node 22 or later and `pdftotext` and `tesseract` (`brew install poppler tesseract`). No packages to install.
 
 ## What it does
 

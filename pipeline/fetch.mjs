@@ -2,11 +2,12 @@
 // node pipeline/fetch.mjs TICKER [howMany=6]
 // Finds a company's earnings call transcripts on its Screener page (which links to the PDFs
 // filed with BSE), downloads the newest ones one at a time, turns them into text and writes
-// data/raw/TICKER/manifest.json, plus the reported numbers as financials.json. Needs `pdftotext` (brew install poppler).
+// data/raw/TICKER/manifest.json, plus the reported numbers as financials.json. Needs `pdftotext` (brew install poppler) and `tesseract`.
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { RAW } from "./quotes.mjs";
+import { pdfText } from "./pages.mjs";
 import { screenerPage, saveFinancials, pageId, UA } from "./financials.mjs";
 
 const [ticker, howMany = "6"] = process.argv.slice(2);
@@ -73,14 +74,14 @@ for (const { id, label, rows: options } of [...byQuarter.values()].slice(0, +how
     await sleep(1200);
     if (file.subarray(0, 4).toString() !== "%PDF") { console.error(`${id}: not a PDF, skipped`); continue; }
     writeFileSync(pdf, file);
-    execFileSync("pdftotext", ["-layout", pdf, txt]);
+    const scan = pdfText(pdf, txt);
     const body = readFileSync(txt, "utf8");
     if (NOT_A_CALL.test(body.slice(0, 1500))) { console.error(`${id}: ${MONTHS[row.month]} ${row.year} is not a results call, skipped`); rmSync(pdf); rmSync(txt); continue; }
     const pages = body.split("\f").length - 1 || 1;
     const perPage = body.replace(/\s+/g, "").length / pages;
     const when = callDate(body, row.month, row.year);
-    const quality = perPage < 300 ? "poor" : /\b(moderator|operator)\s*:/i.test(body) ? "clean" : "ok";
-    calls.push({ id, quarter: label, callDate: when.date, url: row.url, pdf: `${id}.pdf`, txt: `${id}.txt`, pages, chars: body.length, quality, note: [perPage < 300 ? "scanned, little or no text" : "", when.exact ? "" : "day not found, month only"].filter(Boolean).join("; ") });
+    const quality = perPage < 300 || scan.lost.length ? "poor" : /\b(moderator|operator)\s*:/i.test(body) ? "clean" : "ok";
+    calls.push({ id, quarter: label, callDate: when.date, url: row.url, pdf: `${id}.pdf`, txt: `${id}.txt`, pages, chars: body.length, quality, note: [scan.read.length ? `pages ${scan.read.join(", ")} read from images` : "", scan.lost.length ? `pages ${scan.lost.join(", ")} could not be read` : "", perPage < 300 ? "scanned, little or no text" : "", when.exact ? "" : "day not found, month only"].filter(Boolean).join("; ") });
     console.log(`${id}  ${when.date}  ${pages}p  ${quality}${when.exact ? "" : "  (month only)"}`);
     break;
   }
