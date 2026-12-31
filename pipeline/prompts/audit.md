@@ -44,3 +44,4 @@ The result must come from a call or a period after the promise. "On track" does 
 When a reported number leaves something out (a one-time cost, an acquisition), say so in the outcome, and check whether the guidance left it out too.
 Forecasts of market prices or input costs (steel, coal, crude) are not promises, whether they came true or not.
 A target given as a round number is not missed by a result that rounds to it, or lands within about 2% of it. Leave those out rather than call them.
+A promise needs something to measure: "more", "improve" or "continue" with no number, named thing or date is not one, and neither is a level to "sustain" with no period. Words like "ambition", "eventually" or "aspire" mark an aim, not a promise. Being generous with kept is as wrong as being harsh with missed.
