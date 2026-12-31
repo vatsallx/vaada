@@ -7,6 +7,7 @@ const app = document.getElementById("app");
 const shareBtn = document.getElementById("share");
 const sheet = document.getElementById("sheet");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PUBLIC = "public" in document.documentElement.dataset; // the hosted copy: no server behind it to read a new company
 const WORD = { kept: "Kept", missed: "Missed", dropped: "Dropped", pending: "Pending" };
 const ORDER = ["kept", "missed", "dropped", "pending"];
 
@@ -43,6 +44,7 @@ async function route() {
   if (!hit) { go("/", true); return; }
   if (built.has(ticker)) { await show(ticker); return; }
   page = null;
+  if (PUBLIC) { swap(() => notRead(hit)); return; }
   // being read right now: show where it has got to. Otherwise its numbers, which need no reading.
   const st = await getJson(`${BASE}/api/status/${encodeURIComponent(ticker)}`).catch(() => ({}));
   if (st.state === "building") { swap(() => wait(hit)); return; }
@@ -78,12 +80,12 @@ function home() {
       if (name.includes(" " + t)) return 3;
       return name.includes(t) || c[0].includes(t) ? 4 : 9;
     };
-    return tickers.map((c) => [rank(c), c]).filter((x) => x[0] < 9).sort((a, b) => a[0] - b[0] || built.has(b[1][0]) - built.has(a[1][0]) || a[1][0].length - b[1][0].length).slice(0, 6).map((x) => x[1]);
+    return tickers.map((c) => [rank(c), c]).filter((x) => x[0] < 9).sort((a, b) => (PUBLIC ? built.has(b[1][0]) - built.has(a[1][0]) : 0) || a[0] - b[0] || built.has(b[1][0]) - built.has(a[1][0]) || a[1][0].length - b[1][0].length).slice(0, 6).map((x) => x[1]);
   };
   const paint = (animate) => {
     shown = match();
     on = Math.min(on, Math.max(shown.length - 1, 0));
-    list.innerHTML = shown.map((c, i) => `<li class="${i === on ? "on" : ""}" style="--i:${animate ? i : 0}"><button type="button" data-t="${esc(c[0])}"><b>${esc(c[0])}</b><span>${esc(c[1])}</span></button></li>`).join("");
+    list.innerHTML = shown.map((c, i) => `<li class="${i === on ? "on" : ""}${PUBLIC && !built.has(c[0]) ? " unread-co" : ""}" style="--i:${animate ? i : 0}"><button type="button" data-t="${esc(c[0])}"><b>${esc(c[0])}</b><span>${esc(c[1])}</span></button></li>`).join("");
   };
   const open = (ticker) => { q.value = ticker; go(`/${encodeURIComponent(ticker)}`); };
   const refuse = () => {
@@ -153,6 +155,14 @@ function numbersHtml(n, hidden) {
     return `<section class="tbl"><h3>${esc(t.title)}</h3><div class="scroll"><table><thead><tr><th></th>${t.periods.slice(from).map((p) => `<th>${esc(p)}</th>`).join("")}</tr></thead><tbody>${t.rows.map((r) => `<tr><th>${esc(plain(r.name))}</th>${r.values.slice(from).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
   }).join("");
   return `<div class="numbers" id="numbers"${hidden ? " hidden" : ""}>${tables}<p class="by"><a href="${esc(n.source)}" target="_blank" rel="noopener">${n.basis === "consolidated" ? "Consolidated" : "Standalone"}, Rs crore</a></p></div>`;
+}
+
+/* the hosted copy, for a company not read yet */
+function notRead([ticker, company]) {
+  document.title = `${company}: Vaada`;
+  shareBtn.hidden = true;
+  app.innerHTML = `<section class="result waiting in"><p class="co"><span class="tk">${esc(ticker)}</span>${esc(company)}</p><h1 class="step">Calls not read yet</h1></section>`;
+  scrollTo(0, 0);
 }
 
 /* a company whose calls have not been read: its numbers, and the way to read the calls */

@@ -203,3 +203,6 @@ main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 0 28px; 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; transition-delay: 0ms !important; animation-delay: 0ms !important; }
 }
+
+/* hosted copy: companies not read yet sit back in the list */
+.suggest .unread-co b { color: #86868b; font-weight: 500; }
