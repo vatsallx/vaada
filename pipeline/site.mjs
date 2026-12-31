@@ -3,6 +3,8 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from "node:fs";
 import { short } from "./short.mjs";
 
+// reads a company from Screener when a visitor opens it (worker/)
+const LIVE = "https://vaada.callscreen-eaf1.workers.dev";
 const WEB = new URL("../web/", import.meta.url), OUT = new URL("../docs/", import.meta.url);
 const json = (f) => JSON.parse(readFileSync(new URL(`data/${f}.json`, WEB), "utf8"));
 const load = (u) => (existsSync(u) ? JSON.parse(readFileSync(u, "utf8")) : null);
@@ -22,7 +24,7 @@ writeFileSync(new URL(".nojekyll", OUT), "");
 
 const put = (f, d) => writeFileSync(new URL(`data/${f}.json`, OUT), JSON.stringify(d));
 const index = json("index");
-const shell = readFileSync(new URL("index.html", WEB), "utf8").replace("<html ", "<html data-public ");
+const shell = readFileSync(new URL("index.html", WEB), "utf8").replace("<html ", `<html data-public data-live="${LIVE}" `);
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 let figures = 0;
 for (const { ticker } of index) {

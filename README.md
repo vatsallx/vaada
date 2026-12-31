@@ -54,3 +54,5 @@ Nothing reaches a page unless all of these hold. Checks 1 to 4 are plain code, n
 `node pipeline/crawl.mjs` saves the numbers of every listed company from Screener, slowly, and can be stopped and restarted. `node pipeline/site.mjs` then writes the public site to `docs/`, which GitHub Pages serves. Every listed company can be searched there. Transcripts and working files stay on this machine.
 
 GitHub re-reads the numbers every Sunday (`.github/workflows/numbers.yml`) and publishes what changed. Run `git pull` before `site.mjs`; it keeps whichever numbers are newer.
+
+When a visitor opens a company not read yet, `worker/` reads its numbers from Screener there and then (a Cloudflare Worker; `cd worker && npx wrangler deploy`). The saved copy is the fallback.
