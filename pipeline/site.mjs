@@ -1,6 +1,7 @@
 // The public copy of the site, for GitHub Pages: node pipeline/site.mjs
 // Every listed company can be searched. The ones already read have a page; the rest show the numbers crawl.mjs has saved.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { short } from "./short.mjs";
 
 // reads a company from Screener when a visitor opens it (worker/)
@@ -24,7 +25,9 @@ writeFileSync(new URL(".nojekyll", OUT), "");
 
 const put = (f, d) => writeFileSync(new URL(`data/${f}.json`, OUT), JSON.stringify(d));
 const index = json("index");
-const shell = readFileSync(new URL("index.html", WEB), "utf8").replace("<html ", `<html data-public data-live="${LIVE}" `);
+// a new version of the script or styles gets a new address, so nobody sees a stale mix
+const stamp = (f) => `${f}?v=${createHash("sha1").update(readFileSync(new URL(f, WEB))).digest("hex").slice(0, 8)}`;
+const shell = readFileSync(new URL("index.html", WEB), "utf8").replace('"app.js"', `"${stamp("app.js")}"`).replace('"styles.css"', `"${stamp("styles.css")}"`).replace("<html ", `<html data-public data-live="${LIVE}" `);
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 let figures = 0;
 for (const { ticker } of index) {

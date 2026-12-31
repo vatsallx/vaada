@@ -45,19 +45,12 @@ async function route() {
   if (!hit) { go("/", true); return; }
   if (built.has(ticker)) { await show(ticker); return; }
   page = null;
-  if (PUBLIC) {
-    const read = (url, ms) => fetch(url, { signal: AbortSignal.timeout(ms) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    let n = await read(`${BASE}/numbers/${encodeURIComponent(ticker)}.json`, 8000);
-    // no saved copy, or one from before today: read it from Screener now, and fall back to the saved one
-    if (LIVE && n?.fetched !== new Date().toISOString().slice(0, 10)) n = (await read(`${LIVE}/${encodeURIComponent(ticker)}`, n ? 4000 : 12000)) || n;
-    swap(() => (n ? unread(hit, n) : notRead(hit)));
-    return;
+  if (!PUBLIC) {
+    // being read right now: show where it has got to
+    const st = await getJson(`/api/status/${encodeURIComponent(ticker)}`).catch(() => ({}));
+    if (st.state === "building") { swap(() => wait(hit)); return; }
   }
-  // being read right now: show where it has got to. Otherwise its numbers, which need no reading.
-  const st = await getJson(`${BASE}/api/status/${encodeURIComponent(ticker)}`).catch(() => ({}));
-  if (st.state === "building") { swap(() => wait(hit)); return; }
-  const n = await fetch(`${BASE}/api/numbers/${encodeURIComponent(ticker)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  swap(() => unread(hit, n));
+  swap(() => unread(hit));
 }
 
 async function show(ticker) {
@@ -166,16 +159,23 @@ function numbersHtml(n, hidden) {
   return `<div class="numbers" id="numbers"${hidden ? " hidden" : ""}>${tables}<p class="by"><a href="${esc(n.source)}" target="_blank" rel="noopener">${n.basis === "consolidated" ? "Consolidated" : "Standalone"}, Rs crore</a></p></div>`;
 }
 
-/* the hosted copy, for a company not read yet */
-function notRead([ticker, company]) {
-  document.title = `${company}: Vaada`;
-  shareBtn.hidden = true;
-  app.innerHTML = `<section class="result waiting in"><p class="co"><span class="tk">${esc(ticker)}</span>${esc(company)}</p><h1 class="step">Calls not read yet</h1></section>`;
-  scrollTo(0, 0);
+/* a company's numbers: the saved copy at once if there is one, then today's from Screener. show() may be called twice. */
+async function loadNumbers(ticker, show) {
+  const t = encodeURIComponent(ticker);
+  const read = (url, ms) => fetch(url, { signal: AbortSignal.timeout(ms) }).then(async (r) => (r.ok ? { n: await r.json() } : { none: r.status === 404 })).catch(() => ({}));
+  if (!PUBLIC) { show(await read(`/api/numbers/${t}`, 30000)); return; }
+  const live = LIVE ? read(`${LIVE}/${t}`, 15000) : Promise.resolve({ none: true });
+  const saved = await read(`${BASE}/numbers/${t}.json`, 8000);
+  if (saved.n) show(saved);
+  const now = await live;
+  if (now.n ? JSON.stringify(now.n.tables) !== JSON.stringify(saved.n?.tables) : !saved.n) show(now);
 }
 
+// the shape of the page while its numbers are on the way
+const GHOST = `<div class="ghost" aria-hidden="true"><i class="h"></i>${Array.from({ length: 9 }, (_, r) => `<div style="--i:${r}"><i style="--w:${[64, 118, 82, 126, 58, 104, 70, 96, 112][r]}px"></i>${"<i></i>".repeat(6)}</div>`).join("")}</div>`;
+
 /* a company whose calls have not been read: its numbers, and the way to read the calls */
-function unread(hit, n) {
+function unread(hit) {
   const [ticker, company] = hit;
   document.title = `${company}: Vaada`;
   shareBtn.hidden = true;
@@ -184,14 +184,33 @@ function unread(hit, n) {
     <div class="under">
       <div class="views" role="tablist"><button type="button" role="tab" data-v="numbers" aria-selected="true">Numbers</button><button type="button" role="tab" data-v="ask" aria-selected="false">Promises</button></div>
     </div>
-    ${n ? numbersHtml(n, false) : `<div class="numbers" id="numbers"><h1 class="step">No numbers on record</h1></div>`}
+    <div class="numbers" id="numbers" aria-busy="true">${GHOST}</div>
     <div class="ask" id="ask" hidden><h1 class="step">Calls not read yet</h1>${PUBLIC ? "" : `<button type="button" class="go" id="read">Connect Claude</button>`}</div>
   </section>`;
   scrollTo(0, 0);
   const root = app.firstElementChild;
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("in")));
   const panels = { numbers: root.querySelector(".numbers"), ask: root.querySelector(".ask") };
-  latest(panels.numbers);
+  const load = () => loadNumbers(ticker, ({ n, none }) => {
+    const box = panels.numbers;
+    if (!box.isConnected) return; // the visitor has moved on
+    const settle = () => {
+      if (n) {
+        const made = document.createElement("template");
+        made.innerHTML = numbersHtml(n, false);
+        box.innerHTML = made.content.firstElementChild.innerHTML;
+        latest(box);
+      } else {
+        box.innerHTML = none ? `<h1 class="step">No numbers on record</h1>` : `<h1 class="step">Could not reach the numbers</h1><button type="button" class="go">Try again</button>`;
+        box.querySelector(".go")?.addEventListener("click", () => { box.innerHTML = GHOST; box.setAttribute("aria-busy", "true"); load(); });
+      }
+      box.removeAttribute("aria-busy");
+    };
+    if (calm || !box.hasAttribute("aria-busy")) { settle(); return; }
+    box.classList.add("turning");
+    setTimeout(() => { settle(); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove("turning"))); }, 220);
+  });
+  load();
   let view = "numbers";
   root.querySelector(".views").addEventListener("click", (e) => {
     const to = e.target.closest("button")?.dataset.v;
