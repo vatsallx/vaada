@@ -7,6 +7,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url)), OUT = ROOT + "data/
 const [wanted, ...list] = process.argv.slice(2);
 const known = new Set(JSON.parse(readFileSync(ROOT + "web/data/tickers.json", "utf8")).map((t) => t[0]));
 const q = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : { ready: [], skipped: {} };
+let fails = 0;
 for (const t of list) {
   if (q.ready.length >= +wanted) break;
   if (q.ready.includes(t) || q.skipped[t] || existsSync(`${ROOT}data/work/${t}/verdicts.json`)) continue;
@@ -18,7 +19,18 @@ for (const t of list) {
     const last = calls.at(-1)?.callDate || "";
     if (good.length === calls.length && good.length >= 4 && last >= "2026-07-01") q.ready.push(t);
     else q.skipped[t] = `${good.length} of ${calls.length} readable, last ${last}`;
-  } catch (e) { q.skipped[t] = String(e.stderr || e.message).trim().split("\n").at(-1).slice(0, 120); }
+    fails = 0;
+  } catch (e) {
+    const why = (String(e.stderr || e.message).match(/^.*(Error|:).*$/m)?.[0] || "failed").slice(0, 160);
+    if (/no transcripts/.test(why)) q.skipped[t] = why;
+    else {
+      console.log(`${t}: ${why}`);
+      if (++fails >= 3) { console.log("three failures in a row, stopping"); break; }
+      await new Promise((r) => setTimeout(r, 90000)); // the site may want a rest
+      continue;
+    }
+  }
+  await new Promise((r) => setTimeout(r, 5000));
   writeFileSync(OUT, JSON.stringify(q, null, 1));
   console.log(`${t}: ${q.ready.includes(t) ? "ready" : q.skipped[t]} (${q.ready.length})`);
 }

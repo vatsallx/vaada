@@ -45,3 +45,4 @@ When a reported number leaves something out (a one-time cost, an acquisition), s
 Forecasts of market prices or input costs (steel, coal, crude) are not promises, whether they came true or not.
 A target given as a round number is not missed by a result that rounds to it, or lands within about 2% of it. Leave those out rather than call them.
 A promise needs something to measure: "more", "improve" or "continue" with no number, named thing or date is not one, and neither is a level to "sustain" with no period. Words like "ambition", "eventually" or "aspire" mark an aim, not a promise. Being generous with kept is as wrong as being harsh with missed.
+Housekeeping is not a promise: an executive joining, a rebrand, an investor day, a filing date. The same target repeated on a later call counts once, unless the number or date changed after a slip.
