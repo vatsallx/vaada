@@ -24,7 +24,7 @@ const order = (p) => +p.slice(4) * 4 + +p[1], auto = new Map();
 for (const f of existsSync(new URL("view/", OUT)) ? readdirSync(new URL("view/", OUT)) : []) { const q = load(new URL(`view/${encodeURIComponent(f.slice(0, -5))}.json`, OUT))?.quarters?.filter((x) => x.auto); if (q?.length) auto.set(decodeURIComponent(f.slice(0, -5)), q); }
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(new URL("data/", OUT), { recursive: true }); mkdirSync(new URL("view/", OUT));
-for (const f of ["app.js", "explore.js", "card.js", "styles.css"]) copyFileSync(new URL(f, WEB), new URL(f, OUT));
+for (const f of ["app.js", "explore.js", "excel.js", "card.js", "styles.css"]) copyFileSync(new URL(f, WEB), new URL(f, OUT));
 writeFileSync(new URL(".nojekyll", OUT), "");
 
 const put = (f, d) => writeFileSync(new URL(`data/${f}.json`, OUT), JSON.stringify(d));
@@ -44,7 +44,7 @@ const stamp = (f) => `${f}?v=${createHash("sha1").update(readFileSync(new URL(f,
 const hash = createHash("sha1"); hash.update(JSON.stringify([index, json("tickers"), [...numbers]]));
 for (const { ticker, view } of index) { hash.update(JSON.stringify(company(ticker))); if (view) hash.update(JSON.stringify(viewOf(ticker))); }
 const V = hash.digest("hex").slice(0, 8);
-const shell = readFileSync(new URL("index.html", WEB), "utf8").replace("<html ", `<html data-x="${stamp("explore.js").split("=")[1]}" `).replace('"app.js"', `"${stamp("app.js")}"`).replace('"styles.css"', `"${stamp("styles.css")}"`).replace("<html ", `<html data-public data-live="${LIVE}" data-v="${V}" `);
+const shell = readFileSync(new URL("index.html", WEB), "utf8").replace("<html ", `<html data-x="${stamp("explore.js").split("=")[1]}${stamp("excel.js").split("=")[1]}" `).replace('"app.js"', `"${stamp("app.js")}"`).replace('"styles.css"', `"${stamp("styles.css")}"`).replace("<html ", `<html data-public data-live="${LIVE}" data-v="${V}" `);
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 let figures = 0;
 for (const { ticker, view } of index) {

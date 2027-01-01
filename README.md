@@ -89,3 +89,13 @@ Who runs a company, what they did before, who came and went, and where each case
 ### Month by month
 
 Car makers, Coal India, ports, airports and a broker tell the exchanges their figures every month, between quarterly results. `monthly.md` has the rules and `monthly.mjs check T` tests each figure against the one the company printed a year later. When a company restates a month, the newer filing is used. When what it counts changes, the line starts again from that month.
+
+### Watchlist, Excel and the open data
+
+The star beside a ticker keeps that company on the home page. The list stays in the visitor's own browser. **Excel**, under Numbers, makes a real `.xlsx` in the browser (`web/excel.js`): results, balance sheet, cash flow, owners, company measures, monthly figures, prices, and a sheet with the document and page behind every measure.
+
+Everything on the site can be read by other programs, free and without a key:
+
+- `https://vatsallx.github.io/vaada/data/all.json`: every company with an overview page, one line each.
+- `https://vatsallx.github.io/vaada/view/TCS.json`: one company, with the source of every measure.
+- `https://vatsallx.github.io/vaada/data/TCS.json`: its results, balance sheet, cash flow, ratios, owners and promises.

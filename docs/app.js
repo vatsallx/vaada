@@ -145,6 +145,8 @@ function home() {
   // symbols that start with the text first, then names that start with it, then names that contain it.
   const match = () => {
     const t = q.value.trim().toUpperCase();
+    const mine = t ? [] : watched().map((w) => tickers.find((c) => c[0] === w)).filter(Boolean);
+    if (mine.length) return mine.slice(0, 12);
     if (!t) return tickers.filter((c) => built.has(c[0])).slice(0, 6);
     const rank = (c) => {
       const name = c[1].toUpperCase();
@@ -465,7 +467,7 @@ function peopleHtml(t, company) {
   const person = (p) => row(esc(p.name), esc(p.role), p.since ? `Since ${esc(p.since)}` : p.joined ? `Joined ${esc(p.joined)}` : "", [
     bit("Before", (p.before || []).map((x) => ({ of: x, html: `${esc(x.what)}${x.years && !/\b(19|20)\d\d\b/.test(x.what) ? ` <i>${esc(x.years)}</i>` : ""}` }))),
     bit("Studied", p.studied ? [{ of: p.studied, html: esc(p.studied.what) }] : []),
-    bit("Pay", p.pay ? [{ of: p.pay, html: `${p.pay.crore ? `₹${inr(p.pay.crore)} crore` : "None"} <i>${esc(p.pay.year)}</i>` }] : []),
+    bit("Pay", p.pay ? [{ of: p.pay, html: `${p.pay.crore ? `₹${inr(p.pay.crore)} crore` : p.pay.usd ? `US$ ${inr(p.pay.usd)} million` : "None"} <i>${esc(p.pay.year)}</i>` }] : []),
     bit("Family here", (p.family || []).map((x) => ({ of: x, html: `${esc(x.who)} <i>${esc(x.relation)}</i>` }))),
     bit("Also on the board of", (p.boards || []).map((x) => ({ of: x, html: esc(x.company) })))].join("") + all(p.before || [], p.studied, p.pay, p.family || [], p.boards || [], p));
   const part = (title, html) => (html ? `<section class="part"><h2>${title}</h2>${html}</section>` : ""), ul = (xs) => (xs.length ? `<ul class="whos">${xs.join("")}</ul>` : "");
@@ -493,6 +495,7 @@ function bindPeople(box) {
   });
 }
 
+const watched = () => { try { return JSON.parse(localStorage.getItem("watch")) || []; } catch { return []; } }; // kept on this device only
 function company(hit, c, quiet) {
   const [ticker, name] = hit;
   const d = c.promises, v = c.view, f = c.numbers;
@@ -501,7 +504,7 @@ function company(hit, c, quiet) {
   document.title = `${name}: Vaada`;
   const views = [v && ["overview", "Overview"], f && ["numbers", "Numbers"], v?.people && ["people", "People"], (d || !PUBLIC) && ["promises", "Promises"]].filter(Boolean);
   app.innerHTML = `<section class="result co2">
-    <p class="tk2">${esc(ticker)}</p>
+    <p class="tk2">${esc(ticker)}<button type="button" class="star" aria-label="Watch" aria-pressed="${watched().includes(ticker)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 3 1.1-6.1L3.200 9.600l6.1-.8z"/></svg></button></p>
     <h1 class="name">${esc(name.replace(/ (Limited|Ltd\.?)$/i, ""))}</h1>
     ${v ? `<p class="about">${esc(v.about)}</p><div class="quote"><span class="now"></span><span class="chg"></span><span class="since"></span></div>` : PUBLIC && LIVE ? `<div class="quote waits"><span class="now">\u00a0</span><span class="chg"></span><span class="since"></span></div>` : ""}
     ${views.length > 1 ? `<div class="views" role="tablist">${views.map(([x, w], i) => `<button type="button" role="tab" data-v="${x}" aria-selected="${!i}">${w}</button>`).join("")}</div>` : ""}
@@ -515,7 +518,11 @@ function company(hit, c, quiet) {
   else livePrice(ticker, root, (n) => { const q = root.querySelector(".quote"); if (!n) return q.classList.contains("waits") && q.remove(); if (!q) return; q.querySelector(".now").textContent = rupees(n.price); q.querySelector(".chg").textContent = moved(n.price, n.before); q.querySelector(".since").textContent = n.open ? clock(n.at) : day(dateOf(n.at)); q.classList.remove("waits"); });
   if (d) { box("promises").innerHTML = promisesHtml(d); arrive.promises = bindPromises(box("promises"), d); }
   else if (!PUBLIC) { box("promises").innerHTML = `<h2 class="step">Calls not read yet</h2><button type="button" class="go">Connect Claude</button>`; box("promises").querySelector(".go").addEventListener("click", () => swap(() => wait(hit))); }
-  if (f) numbersView(box("numbers"), f);
+  if (f) {
+    box("numbers").innerHTML = `<div></div><p class="next"><button type="button">Excel</button></p>`; numbersView(box("numbers").firstElementChild, f);
+    box("numbers").lastElementChild.addEventListener("click", async (e) => { if (e.target.closest("button")) (await import(`./excel.js?v=${document.documentElement.dataset.x || ""}`)).default({ ticker, v, f, nice, order: yearOf, plain }); });
+  }
+  const star = root.querySelector(".star"); star?.addEventListener("click", () => { const now = watched(), on = !now.includes(ticker); localStorage.setItem("watch", JSON.stringify(on ? [ticker, ...now] : now.filter((t) => t !== ticker))); star.setAttribute("aria-pressed", String(on)); });
   if (v?.people) { box("people").innerHTML = peopleHtml(v.people, name); bindPeople(box("people")); }
   root.addEventListener("click", () => root.classList.add("used"), { once: true });
   let view = views[0]?.[0];
