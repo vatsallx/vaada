@@ -1,0 +1,37 @@
+name: Industry numbers
+on:
+  schedule:
+    - cron: "10 2 * * *" # 7:40 am in India
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: industry
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reports already read
+        uses: actions/cache@v4
+        with:
+          path: data/next/industry
+          key: industry-${{ github.run_id }}
+          restore-keys: industry-
+      - name: Read the reports
+        run: |
+          sudo apt-get install -y -q poppler-utils
+          python3 -I pipeline/company/industry.py fetch
+      - name: Publish what changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add docs/data/industry.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Industry numbers"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 10; done
+          test "$(git rev-parse HEAD)" = "$(git rev-parse @{u})"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

@@ -1,4 +1,5 @@
-# Industry totals from the bodies that publish them, month by month: data/next/industry -> web/data/industry.json
+# Industry totals from the bodies that publish them, month by month: data/next/industry -> docs/data/industry.json
+# GitHub runs it every day (.github/workflows/industry.yml)
 # python3 -I pipeline/company/industry.py [fetch]   needs pdftotext
 import json, os, re, subprocess, sys, time, urllib.parse, datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); D = f'{ROOT}/data/next/industry'
@@ -186,6 +187,22 @@ add('Vehicle makers', 'Cars registered', '', 'Vehicle dealers, FADA', cars); add
 add('Power', 'Electricity made, without solar and wind', 'billion units', 'Central Electricity Authority', power)
 add('Oil and gas', 'Petrol used', 'million tonnes', 'Oil ministry, PPAC', petrol); add('Oil and gas', 'Diesel used', 'million tonnes', 'Oil ministry, PPAC', diesel); add('Oil and gas', 'Cooking gas used', 'million tonnes', 'Oil ministry, PPAC', lpg)
 add('Insurance', 'New life insurance premiums', '₹ crore', 'Life Insurance Council', life); add('Insurance', 'General insurance premiums', '₹ crore', 'General Insurance Council', general)
-json.dump(out, open(f'{ROOT}/web/data/industry.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+# what the site already shows stays: a source that is down today, or drops its old files, takes nothing away
+DOCS = f'{ROOT}/docs/data/industry.json'; was = json.load(open(DOCS)) if os.path.exists(DOCS) else {}; first = json.loads(json.dumps(was))
+for sector, xs in was.items():
+    for o in xs:
+        z = next((z for z in out.get(sector, []) if z['name'] == o['name']), None)
+        if not z: print('kept as it was:', sector, o['name']); out.setdefault(sector, []).insert(xs.index(o), o); continue
+        pts = {q[0]: q for q in o['points']}
+        for q in z['points']:
+            old = pts.get(q[0])
+            # a large change to a month already shown is a bad read until someone looks
+            if old and abs(q[1] - old[1]) > .1 * abs(old[1]): print('CHANGED A LOT, kept the old one:', o['name'], q[0], old[1], q[1]); continue
+            pts[q[0]] = q + old[3:] if old and len(q) == 3 else q
+        del out[sector][out[sector].index(z)]; add(sector, o['name'], z['unit'], z['label'], pts, z['draw'], z.get('flow', False)); out[sector].insert(xs.index(o), out[sector].pop())
+out = {s: out[s] for s in [*was, *(s for s in out if s not in was)]}
+for path in (DOCS, f'{ROOT}/web/data/industry.json'):
+    if out != first and os.path.isdir(os.path.dirname(path)): json.dump(out, open(path, 'w'), ensure_ascii=False, separators=(',', ':'))
+print('same as before' if out == first else 'NEW NUMBERS')
 for s, x in out.items():
     for z in x: print(s, '|', z['name'], len(z['points']), [(a, b) for a, b, *_ in z['points']][:2], '…', [(a, b) for a, b, *_ in z['points']][-14:])

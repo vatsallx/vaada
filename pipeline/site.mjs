@@ -22,6 +22,7 @@ const numbers = new Map(json("tickers").map(([t]) => [t, numbersFor(t)]));
 // a quarter that new-results.mjs put on a page on GitHub stays until the page here has it too
 const order = (p) => +p.slice(4) * 4 + +p[1], auto = new Map();
 for (const f of existsSync(new URL("view/", OUT)) ? readdirSync(new URL("view/", OUT)) : []) { const q = load(new URL(`view/${encodeURIComponent(f.slice(0, -5))}.json`, OUT))?.quarters?.filter((x) => x.auto); if (q?.length) auto.set(decodeURIComponent(f.slice(0, -5)), q); }
+const INDUSTRY = load(new URL("data/industry.json", OUT)); // totals for a whole industry, kept fresh in docs/ by pipeline/company/industry.py
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(new URL("data/", OUT), { recursive: true }); mkdirSync(new URL("view/", OUT));
 for (const f of ["app.js", "explore.js", "excel.js", "card.js", "styles.css"]) copyFileSync(new URL(f, WEB), new URL(f, OUT));
@@ -41,7 +42,6 @@ for (const [ticker, company] of json("tickers")) if (READY.has(ticker) && !done.
 const company = (t) => (only.has(t) ? { ticker: t, company: index.find((c) => c.ticker === t).company } : json(t));
 // a new version of the script or styles gets a new address, so nobody sees a stale mix
 const stamp = (f) => `${f}?v=${createHash("sha1").update(readFileSync(new URL(f, WEB))).digest("hex").slice(0, 8)}`;
-const INDUSTRY = load(new URL("data/industry.json", WEB)); // totals for a whole industry (pipeline/company/industry.py)
 if (INDUSTRY) put("industry", INDUSTRY);
 const hash = createHash("sha1"); hash.update(JSON.stringify(INDUSTRY || 0)); hash.update(JSON.stringify([index, json("tickers"), [...numbers]]));
 for (const { ticker, view } of index) { hash.update(JSON.stringify(company(ticker))); if (view) hash.update(JSON.stringify(viewOf(ticker))); }
