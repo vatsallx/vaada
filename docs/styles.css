@@ -458,6 +458,10 @@ main { max-width: 920px; }
 .sign .w1::before, .red .w1::before { content: ""; position: absolute; left: 0; top: 0.42em; width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
 @media (max-width: 640px) { .w3 b { font-size: 18px; } .w3 b small { font-size: 12px; } .sign .w1, .red .w1, .red .w2 { padding-left: 17px; } .sign .w1::before, .red .w1::before { width: 8px; height: 8px; } }
 
+/* a long list opens with its first few */
+.rest { display: none; } .full .rest { display: block; animation: come 0.6s var(--ease); } @keyframes come { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .full .rest { animation: none; } }
+
 /* latest, sectors, find, compare */
 .ways { display: flex; gap: 26px; font-size: 15px; letter-spacing: -0.01em; } .ways[hidden] { display: none; } .ways:not([hidden]) ~ .share { display: none; }
 .ways a { padding: 8px 0; color: var(--grey); text-decoration: none; transition: color 0.25s var(--ease); } .ways a:hover, .ways a[aria-current] { color: var(--ink); }

@@ -21,7 +21,7 @@ let poll = 0;
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const day = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const month = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+const month = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { month: "short", year: "numeric" }).replace("Sept", "Sep");
 const plain = (row) => row.replace(/\s*\+$/, ""); // Screener marks rows that open with a "+"
 const getJson = (url, init) => fetch(url, init).then((r) => r.json());
 
@@ -470,22 +470,25 @@ function peopleHtml(t, company) {
     bit("Pay", p.pay ? [{ of: p.pay, html: `${p.pay.crore ? `₹${inr(p.pay.crore)} crore` : p.pay.usd ? `US$ ${inr(p.pay.usd)} million` : "None"} <i>${esc(p.pay.year)}</i>` }] : []),
     bit("Family here", (p.family || []).map((x) => ({ of: x, html: `${esc(x.who)} <i>${esc(x.relation)}</i>` }))),
     bit("Also on the board of", (p.boards || []).map((x) => ({ of: x, html: esc(x.company) })))].join("") + all(p.before || [], p.studied, p.pay, p.family || [], p.boards || [], p));
-  const part = (title, html) => (html ? `<section class="part"><h2>${title}</h2>${html}</section>` : ""), ul = (xs) => (xs.length ? `<ul class="whos">${xs.join("")}</ul>` : "");
+  const part = (title, html) => (html ? `<section class="part"><h2>${title}</h2>${html}</section>` : ""), ul = (xs, keep = 99) => { const cut = xs.length > keep + 1; return xs.length ? `<ul class="whos">${xs.map((x, i) => (cut && i >= keep ? x.replace('class="who', 'class="rest who') : x)).join("")}</ul>${cut ? `<p class="next"><button type="button" class="unfold">${xs.length - keep} more</button></p>` : ""}` : ""; };
   const money = (n) => (n >= 1 ? `₹${inr(n >= 100 ? Math.round(n) : n)}<small> crore</small>` : `₹${inr(Math.round(n * 100))}<small> lakh</small>`), side = (x) => `${x.crore ? `<b>${x.show ? esc(x.show) : money(x.crore)}</b>` : ""}${when(x.when || x.statusDate || x.started)}`;
-  const signs = (t.signs || []).map((x) => `<li class="who sign"><button type="button" class="wrow" data-to="${esc(x.to)}"><span class="w1">${esc(x.say)}</span><span class="w3">${side(x)}</span></button></li>`);
+  const signs = [...(t.signs || [])].sort((a, b) => (a.crore || 1e9) < (b.crore || 1e9) ? 1 : (a.crore || 1e9) > (b.crore || 1e9) ? -1 : 0).map((x) => `<li class="who sign"><button type="button" class="wrow" data-to="${esc(x.to)}"><span class="w1">${esc(x.say)}</span><span class="w3">${side(x)}</span></button></li>`);
   const sh = t.shares || {}, none = (n) => (n ? money(n) : "None"), deals = [sh.pledged !== undefined && ["Founders\u2019 shares pledged", sh.pledged ? `${inr(sh.pledged)}<small>%</small>` : "None"], sh.bought !== null && sh.bought !== undefined && ["Insiders bought, 1 year", none(sh.bought)], sh.sold !== null && sh.sold !== undefined && ["Insiders sold, 1 year", none(sh.sold)]].filter(Boolean);
   const VERB = { joined: "Joined as", left: "Left as", moved: "Became" }, first = (s) => s.toLowerCase().split(" ")[0];
-  return part("Warning signs", ul(signs)) + part("Who runs it", ul(run.map(person))) + part("Who watches over it", ul(watch.map(person)))
+  return part("Warning signs", ul(signs, 4)) + part("Who runs it", ul(run.map(person))) + part("Who watches over it", ul(watch.map(person)))
     + part("Who came and went", ul(t.changes.map((x) => row(esc(x.name), `${VERB[x.what] || ""} ${esc(x.role)}`, when(x.date), `<div>${x.why ? `<p>${esc(x.why)}</p>` : `<blockquote>${esc(x.quote)}</blockquote>`}${by(x)}</div>`))))
     + part("Their shares", deals.length ? `<dl class="key">${deals.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>` : "")
-    + part("Cases and penalties", ul(t.cases.map((x) => (x.red ? (h) => h.replace('class="who"', 'class="who red"') : (h) => h)(row(esc(x.what.replace(/\.$/, "")), esc(x.status.replace(/\.$/, "")), side(x), `${x.story ? `<div class="wide1"><p>${esc(x.story)}</p></div>` : ""}${/^company$/i.test(x.about) || first(x.about) === first(company) && !/,|;| and /.test(x.about) ? "" : bit("About", [{ of: x, html: esc(x.about) }])}<div><h3>Heard by</h3><p>${esc(x.by)}</p></div>${x.amount ? `<div><h3>Amount</h3><p>${esc(x.amount)}</p></div>` : ""}${all(x, x.also || [], x.named)}`)))))
+    + part("Cases and penalties", ul(t.cases.map((x) => (x.red ? (h) => h.replace('class="who"', 'class="who red"') : (h) => h)(row(esc(x.what.replace(/\.$/, "")), esc(x.status.replace(/\.$/, "")), side(x), `${x.story ? `<div class="wide1"><p>${esc(x.story)}</p></div>` : ""}${/^company$/i.test(x.about) || first(x.about) === first(company) && !/,|;| and /.test(x.about) ? "" : bit("About", [{ of: x, html: esc(x.about) }])}<div><h3>Heard by</h3><p>${esc(x.by)}</p></div>${x.amount ? `<div><h3>Amount</h3><p>${esc(x.amount)}</p></div>` : ""}${all(x, x.also || [], x.named)}`))), 5))
     + part("Auditor", t.auditor ? ul([row(esc(t.auditor.name), { clean: "Clean opinion", qualified: "Qualified opinion", emphasis: "Clean opinion, with a point to note" }[t.auditor.opinion] || "", t.auditor.since ? `Since ${esc(t.auditor.since)}` : "", `<div>${t.auditor.note && t.auditor.opinion !== "clean" ? `<p>${esc(t.auditor.note)}</p>` : ""}${by(t.auditor)}</div>`).replace('class="who"', t.auditor.opinion === "clean" ? 'class="who"' : 'class="who red"')]) : "");
 }
 function bindPeople(box) {
   box.addEventListener("click", (e) => {
+    const more = e.target.closest(".unfold"), unfold = (list) => { list.classList.add("full"); list.nextElementSibling?.remove(); };
+    if (more) return unfold(more.parentElement.previousElementSibling);
     const b = e.target.closest(".wrow"); if (!b) return;
     if (b.dataset.to) { // a warning sign leads to the full account further down
       const [what, n] = b.dataset.to.split(":"), part = [...box.querySelectorAll(".part")].find((p) => p.firstElementChild.textContent === { case: "Cases and penalties", change: "Who came and went", auditor: "Auditor", shares: "Their shares" }[what]), li = part?.querySelectorAll(".who")[n || 0];
+      if (li?.classList.contains("rest")) unfold(li.parentElement);
       if (li && !li.classList.contains("open")) li.firstElementChild.click();
       return (li || part)?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
     }
