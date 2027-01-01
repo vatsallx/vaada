@@ -439,13 +439,44 @@ function bindPromises(box, d) {
   return () => { if (started) return; started = true; countUp(box.querySelector(".n"), d.due ? d.counts.kept : d.counts.pending); line.querySelectorAll(".p").forEach((li) => seen.observe(li)); };
 }
 
+// The people: who runs it, what they did before, who came and went, and where each case stands
+function peopleHtml(t, company) {
+  const by = (x) => `<p class="by"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a></p>`;
+  const when = (s) => (/^\d{4}-\d\d-\d\d$/.test(s) ? month(s) : s || "");
+  const row = (a, b, c, inside) => `<li class="who"><button type="button" class="wrow" aria-expanded="false"><span class="w1">${a}</span><span class="w2">${b}</span>${c ? `<span class="w3">${c}</span>` : ""}</button><div class="more"><div><div class="inner">${inside}</div></div></div></li>`;
+  const bit = (h, xs) => (xs.length ? `<div><h3>${h}</h3>${xs.map((x) => `<p>${x.html}</p>`).join("")}</div>` : "");
+  const all = (...xs) => `<p class="by from">${[...new Map(xs.flat().filter((x) => x?.url).map((x) => [x.url, x])).values()].map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join("")}</p>`; // each document once, under everything it proves
+  const chair = (p) => /^(non-executive |part-time |independent )*chair/i.test(p.role), outside = (p) => !chair(p) && (p.kind === "independent" || /^non-executive/i.test(p.role)); // the chair always comes with those who run it
+  const run = t.people.filter((p) => !outside(p)), watch = t.people.filter(outside);
+  const person = (p) => row(esc(p.name), esc(p.role), p.since ? `Since ${esc(p.since)}` : p.joined ? `Joined ${esc(p.joined)}` : "", [
+    bit("Before", (p.before || []).map((x) => ({ of: x, html: `${esc(x.what)}${x.years && !/\b(19|20)\d\d\b/.test(x.what) ? ` <i>${esc(x.years)}</i>` : ""}` }))),
+    bit("Studied", p.studied ? [{ of: p.studied, html: esc(p.studied.what) }] : []),
+    bit("Pay", p.pay ? [{ of: p.pay, html: `${p.pay.crore ? `₹${inr(p.pay.crore)} crore` : "None"} <i>${esc(p.pay.year)}</i>` }] : []),
+    bit("Family here", (p.family || []).map((x) => ({ of: x, html: `${esc(x.who)} <i>${esc(x.relation)}</i>` }))),
+    bit("Also on the board of", (p.boards || []).map((x) => ({ of: x, html: esc(x.company) })))].join("") + all(p.before || [], p.studied, p.pay, p.family || [], p.boards || [], p));
+  const part = (title, html) => (html ? `<section class="part"><h2>${title}</h2>${html}</section>` : ""), ul = (xs) => (xs.length ? `<ul class="whos">${xs.join("")}</ul>` : "");
+  const VERB = { joined: "Joined as", left: "Left as", moved: "Became" }, first = (s) => s.toLowerCase().split(" ")[0];
+  return part("Who runs it", ul(run.map(person))) + part("Who watches over it", ul(watch.map(person)))
+    + part("Who came and went", ul(t.changes.map((x) => row(esc(x.name), `${VERB[x.what] || ""} ${esc(x.role)}`, when(x.date), `<div>${x.why ? `<p>${esc(x.why)}</p>` : `<blockquote>${esc(x.quote)}</blockquote>`}${by(x)}</div>`))))
+    + part("Cases and penalties", ul(t.cases.map((x) => row(esc(x.what.replace(/\.$/, "")), esc(x.status.replace(/\.$/, "")), when(x.statusDate || x.started), `${x.story ? `<div class="wide1"><p>${esc(x.story)}</p></div>` : ""}${/^company$/i.test(x.about) || first(x.about) === first(company) && !/,|;| and /.test(x.about) ? "" : bit("About", [{ of: x, html: esc(x.about) }])}<div><h3>Heard by</h3><p>${esc(x.by)}</p></div>${x.amount ? `<div><h3>Amount</h3><p>${esc(x.amount)}</p></div>` : ""}${all(x, x.also || [], x.named)}`))))
+    + part("Auditor", t.auditor ? ul([row(esc(t.auditor.name), { clean: "Clean opinion", qualified: "Qualified opinion", emphasis: "Clean opinion, with a point to note" }[t.auditor.opinion] || "", t.auditor.since ? `Since ${esc(t.auditor.since)}` : "", `<div>${t.auditor.note && t.auditor.opinion !== "clean" ? `<p>${esc(t.auditor.note)}</p>` : ""}${by(t.auditor)}</div>`)]) : "");
+}
+function bindPeople(box) {
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest(".wrow"); if (!b) return;
+    const li = b.parentElement, was = li.classList.contains("open");
+    box.querySelectorAll(".who.open").forEach((x) => { x.classList.remove("open"); x.firstElementChild.setAttribute("aria-expanded", "false"); });
+    if (!was) { li.classList.add("open"); b.setAttribute("aria-expanded", "true"); }
+  });
+}
+
 function company(hit, c, quiet) {
   const [ticker, name] = hit;
   const d = c.promises, v = c.view, f = c.numbers;
   page = d; charts.length = 0;
   if (v) v.ticker = ticker;
   document.title = `${name}: Vaada`;
-  const views = [v && ["overview", "Overview"], f && ["numbers", "Numbers"], (d || !PUBLIC) && ["promises", "Promises"]].filter(Boolean);
+  const views = [v && ["overview", "Overview"], f && ["numbers", "Numbers"], v?.people && ["people", "People"], (d || !PUBLIC) && ["promises", "Promises"]].filter(Boolean);
   app.innerHTML = `<section class="result co2">
     <p class="tk2">${esc(ticker)}</p>
     <h1 class="name">${esc(name.replace(/ (Limited|Ltd\.?)$/i, ""))}</h1>
@@ -462,6 +493,7 @@ function company(hit, c, quiet) {
   if (d) { box("promises").innerHTML = promisesHtml(d); arrive.promises = bindPromises(box("promises"), d); }
   else if (!PUBLIC) { box("promises").innerHTML = `<h2 class="step">Calls not read yet</h2><button type="button" class="go">Connect Claude</button>`; box("promises").querySelector(".go").addEventListener("click", () => swap(() => wait(hit))); }
   if (f) numbersView(box("numbers"), f);
+  if (v?.people) { box("people").innerHTML = peopleHtml(v.people, name); bindPeople(box("people")); }
   root.addEventListener("click", () => root.classList.add("used"), { once: true });
   let view = views[0]?.[0];
   const enter = (v) => { const el = box(v); requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add("here"); arrive[v]?.(); })); };

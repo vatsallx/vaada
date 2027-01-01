@@ -73,3 +73,7 @@ The share price on a page is live: `worker/` asks Yahoo Finance, and the page as
 GitHub re-reads the numbers every Sunday (`.github/workflows/numbers.yml`) and publishes what changed. Run `git pull` before `site.mjs`; it keeps whichever numbers are newer.
 
 When a visitor opens a company not read yet, `worker/` reads its numbers from Screener there and then (a Cloudflare Worker; `cd worker && npx wrangler deploy`). The saved copy is the fallback.
+
+### The people
+
+Who runs a company, what they did before, who came and went, and where each case stands. `people.py T` cuts the parts that matter out of the annual report and the exchange filings, a reader follows `people.md`, a second one checks every fact by `people-check.md`, and `people.mjs build T` refuses anything that was changed after the check. Cases come from company filings, court and regulator orders only, always with their present stage.
