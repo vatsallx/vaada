@@ -17,7 +17,7 @@ export async function screenerPage(ticker, tails = ["consolidated/", ""]) {
   let best = null;
   for (const tail of tails) {
     const url = `https://www.screener.in/company/${encodeURIComponent(ticker)}/${tail}`;
-    const r = await fetch(url, { headers: UA });
+    const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(30000) });
     if (r.status === 429 || r.status === 403) throw Object.assign(new Error(`Screener said ${r.status}`), { status: r.status, after: Number(r.headers.get("retry-after")) || 0 });
     if (r.ok) {
       const html = await r.text();
