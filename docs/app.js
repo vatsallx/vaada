@@ -34,16 +34,21 @@ function swap(render) {
 }
 
 function go(path, replace) {
-  if (location.pathname !== BASE + path) history[replace ? "replaceState" : "pushState"]({}, "", BASE + path);
+  if (location.pathname + location.search !== BASE + path) history[replace ? "replaceState" : "pushState"]({}, "", BASE + path);
   route();
 }
 
+const WAYS = ["latest", "sectors", "find", "compare"], ways = document.getElementById("ways"); let more = null; // the pages in explore.js
+ways.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(`/${a.dataset.w}`); scrollTo(0, 0); } });
 async function route() {
   closeSheet();
   leaveBar();
   clearTimeout(poll);
   const ticker = decodeURIComponent(location.pathname.slice(BASE.length + 1)).toUpperCase();
+  const way = ticker.toLowerCase(); ways.hidden = !!ticker && !WAYS.includes(way);
+  ways.querySelectorAll("a").forEach((a) => (a.dataset.w === way ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   if (!ticker) { page = null; swap(home); return; }
+  if (WAYS.includes(way)) { page = null; turn++; shareBtn.hidden = true; more ||= (await import(`./explore.js?v=${document.documentElement.dataset.x || ""}`)).default({ app, go, esc, inr, moved, nice, read, tickers, built, BASE, V, unitSay, yearOf, nameOf, calm }); more[way](); return; }
   const hit = tickers.find((c) => c[0] === ticker) || tickers.find((c) => c[2] === ticker);
   if (!hit) { go("/", true); return; }
   if (hit[0] !== ticker) { go(`/${encodeURIComponent(hit[0])}`, true); return; }
@@ -195,12 +200,13 @@ function columns(points, on) {
 
 
 /* ---- overview ---- */
-const nice = (p) => (p.length === 6 ? `${p.slice(0, 2)} ${p.slice(2)}` : p);
-const yearOf = (p) => (p.length === 6 ? +p.slice(4) * 4 + +p[1] : +p.slice(2));
-const nameOf = (n, q) => (q ? `Q${((n - 1) % 4) + 1}FY${String(Math.floor((n - 1) / 4)).padStart(2, "0")}` : `FY${String(n).padStart(2, "0")}`);
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]; // a period is FY26, Q2FY27 or, month by month, 2026-12
+const nice = (p) => (p.length === 7 ? `${MON[+p.slice(5) - 1]} ${p.slice(0, 4)}` : p.length === 6 ? `${p.slice(0, 2)} ${p.slice(2)}` : p);
+const yearOf = (p) => (p.length === 7 ? +p.slice(0, 4) * 12 + +p.slice(5) - 1 : p.length === 6 ? +p.slice(4) * 4 + +p[1] : +p.slice(2));
+const nameOf = (n, q) => (q === 7 ? `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}` : q === 6 ? `Q${((n - 1) % 4) + 1}FY${String(Math.floor((n - 1) / 4)).padStart(2, "0")}` : `FY${String(n).padStart(2, "0")}`);
 // every quarter from the first to the last has its place; one that was not reported stays empty
 function steps(points) {
-  const q = points[0].period.length === 6, by = new Map(points.map((p) => [yearOf(p.period), p])), out = [];
+  const q = points[0].period.length, by = new Map(points.map((p) => [yearOf(p.period), p])), out = [];
   for (let n = yearOf(points[0].period); n <= yearOf(points.at(-1).period); n++) out.push({ period: nameOf(n, q), p: by.get(n) || null });
   return out;
 }
@@ -222,7 +228,7 @@ function chart({ name, note = "", unit, draw, points, color }) {
     const hi = Math.max(0, ...vs), lo = Math.min(0, ...vs), span = hi - lo || 1;
     body = s.map((k, i) => (k.p ? `<button type="button" class="bar1${i === last ? " on" : ""}${k.p.value < 0 ? " neg" : ""}" data-i="${i}" style="--h:${(Math.abs(k.p.value) / span).toFixed(4)};--z:${(-lo / span).toFixed(4)};--i:${i}" aria-label="${nice(k.period)}: ${esc(inr(k.p.value))}"><i></i></button>` : `<span class="bar1"></span>`)).join("");
   }
-  return `<article class="ch" data-c="${id}"><h3>${esc(name)}</h3><p class="val">${unitSay(s[last].p.value, unit)}</p><p class="per">${nice(s[last].period)}${note ? `<span>${esc(note)}</span>` : ""}</p><div class="plot ${draw}">${body}</div><p class="ends"><span>${nice(s[0].period)}</span><span>${nice(s[last].period)}</span></p><div class="proof"><div><div class="in-proof"></div></div></div></article>`;
+  return `<article class="ch" data-c="${id}"><h3>${esc(name)}</h3><p class="val">${unitSay(s[last].p.value, unit)}</p><p class="per">${nice(s[last].period)}${note || s[last].p.side ? `<span>${esc(note || s[last].p.side)}</span>` : ""}</p><div class="plot ${draw}">${body}</div><p class="ends"><span>${nice(s[0].period)}</span><span>${nice(s[last].period)}</span></p><div class="proof"><div><div class="in-proof"></div></div></div></article>`;
 }
 
 // a ring, largest part first, dark to light
@@ -234,15 +240,22 @@ function ring(m) {
   return `<article class="ring"><h3>${esc(m.title)}</h3><p class="per">${esc(when)}${m.note ? `<span>${esc(m.note)}</span>` : ""}</p><div class="both"><div class="disc"><svg viewBox="0 0 120 120" aria-hidden="true">${arcs}</svg><p>${inr(Math.round(m.parts[0].value * 10) / 10)}%</p></div><ul>${m.parts.map((p, i) => `<li data-i="${i}"${i ? "" : ' class="on"'}><i style="background:${tone(i, n)}"></i><span>${esc(p.name)}</span><b>${inr(Math.round(p.value * 10) / 10)}%</b></li>`).join("")}</ul></div>${m.url ? `<p class="by"><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.label)}</a></p>` : ""}</article>`;
 }
 
+// figures the company files every month, each beside the same month a year earlier
+function monthly(m) {
+  const by = new Map(m.points.map((p) => [p[0], p[1]]));
+  return chart({ name: m.name, unit: m.unit, draw: "bars", points: m.points.map(([period, value, url]) => { const was = by.get(`${period.slice(0, 4) - 1}${period.slice(4)}`); return { period, value, url, label: "Exchange filing", side: was ? `${moved(value, was)} in a year` : "" }; }) });
+}
+
 function overviewHtml(v) {
   const inc = v.lender || v.sector === "Insurance"; // lenders and insurers earn income, not sales
   const two = (arr) => `<div class="two">${arr.join("")}</div>`, part = (title, html) => (html ? `<section class="part"><h2>${title}</h2>${html}</section>` : "");
   const q = v.quarters.filter((x) => x.sales !== null), pts = (f) => q.map((x) => ({ period: x.period, value: f(x) })).filter((p) => p.value !== null);
   const results = [chart({ name: inc ? "Income" : "Sales", unit: "₹ crore", draw: "bars", points: pts((x) => Math.round(x.sales)) }), chart({ name: "Net profit", unit: "₹ crore", draw: "bars", points: pts((x) => Math.round(x.profit)) }), chart({ name: `Profit kept from each ₹100 of ${inc ? "income" : "sales"}`, unit: "₹", draw: "line", points: pts((x) => +((x.profit / x.sales) * 100).toFixed(1)) }), v.ret && chart({ ...v.ret, draw: "line" })].filter(Boolean);
-  const peers = v.peers.length > 1 ? `<div class="wide"><table class="riv"><thead><tr><th></th><th>${inc ? "Income" : "Sales"}, ₹ crore</th><th>3 year growth</th>${v.lender ? "" : "<th>Operating margin</th>"}<th>${v.lender ? "Return on equity" : "Return on capital"}</th><th>Price to earnings</th></tr></thead><tbody>${v.peers.map((p) => { const c = (x, u = "") => `<td>${x === null || x === undefined ? "" : `${String(inr(x)).replace("-", "\u2212")}${u}`}</td>`; return `<tr data-t="${esc(p.ticker)}"${p.ticker === v.ticker ? ' class="on"' : ""}><th><button type="button">${esc(p.name.replace(/ (Limited|Ltd\.?)$/i, ""))}</button></th>${c(p.sales)}${c(p.growth, "%")}${v.lender ? "" : c(p.margin, "%")}${c(v.lender ? p.roe : p.roce, "%")}${c(p.pe)}</tr>`; }).join("")}</tbody></table></div>` : "";
+  const peers = v.peers.length > 1 ? `<div class="wide"><table class="riv"><thead><tr><th></th><th>${inc ? "Income" : "Sales"}, ₹ crore</th><th>3 year growth</th>${v.lender ? "" : "<th>Operating margin</th>"}<th>${v.lender ? "Return on equity" : "Return on capital"}</th><th>Price to earnings</th></tr></thead><tbody>${v.peers.map((p) => { const c = (x, u = "") => `<td>${x === null || x === undefined ? "" : `${String(inr(x)).replace("-", "\u2212")}${u}`}</td>`; return `<tr data-t="${esc(p.ticker)}"${p.ticker === v.ticker ? ' class="on"' : ""}><th><button type="button">${esc(p.name.replace(/ (Limited|Ltd\.?)$/i, ""))}</button></th>${c(p.sales)}${c(p.growth, "%")}${v.lender ? "" : c(p.margin, "%")}${c(v.lender ? p.roe : p.roce, "%")}${c(p.pe)}</tr>`; }).join("")}</tbody></table></div><p class="next"><button type="button" data-vs="${esc([v.ticker, ...v.peers.map((p) => p.ticker).filter((t) => t !== v.ticker && built.get(t)?.view)].slice(0, 4).join(","))}">Compare</button></p>` : "";
   return `<div class="price"><div class="pline"></div><div class="spans" role="group"${(new Date(v.close.date) - new Date(v.prices[0][0])) / 864e5 < 400 ? " hidden" : ""}>${[["1", "1 year"], ["3", new Date(v.prices[0][0]).getTime() > new Date(v.close.date).getTime() - 1074 * 864e5 ? "All" : "3 years"]].map(([y, w]) => `<button type="button" data-y="${y}" aria-pressed="${y === "1"}">${w}</button>`).join("")}</div></div>
     <dl class="key">${v.ratios.map((r) => `<div><dt>${esc(r.name)}</dt><dd>${esc(typeof r.value === "number" ? inr(r.value) : r.value).replace("-", "\u2212")}${r.unit ? `<small>${r.unit}</small>` : ""}</dd></div>`).join("")}</dl>
     ${part("Results", two(results))}
+    ${part("Month by month", v.monthly ? two(v.monthly.map(monthly)) : "")}
     ${part("Where sales come from", v.mix.length ? two([...v.mix.map(ring), ...(v.divisions || []).slice(0, 4 - (v.mix.length % 2)).map(chart)]) : "").replace("Where sales come from", v.lender ? (v.mix.some((m) => /^Loans/.test(m.title)) ? "What it lends" : "Where income comes from") : "Where sales come from")}
     ${part("How it runs", v.measures.length ? two(v.measures.map(chart)) : "")}
     ${part("Who it sells through", v.facts.some((f) => f.name === "Dealers") ? `<dl class="key facts3">${v.facts.map((f) => `<div><dt>${esc(f.name)}</dt><dd>${esc(typeof f.value === "number" ? inr(f.value) : f.value)}</dd></div>`).join("")}</dl><p class="by"><a href="${esc(v.facts[0].url)}" target="_blank" rel="noopener">${esc(v.facts[0].label)}</a></p>` : "")}
@@ -301,7 +314,7 @@ function priceLine(box, v, head) {
 }
 
 function bindOverview(box) {
-  const point = (art, i) => { const c = charts[+art.dataset.c], k = c.s[i]; art.querySelector(".val").innerHTML = unitSay(k.p.value, c.unit); art.querySelector(".per").firstChild.textContent = nice(k.period); art.querySelectorAll(".on").forEach((b) => b.classList.remove("on")); art.querySelector(`[data-i="${i}"]`).classList.add("on"); return k; };
+  const point = (art, i) => { const c = charts[+art.dataset.c], k = c.s[i]; art.querySelector(".val").innerHTML = unitSay(k.p.value, c.unit); art.querySelector(".per").firstChild.textContent = nice(k.period); if (c.points.some((x) => x.side)) { const sp = art.querySelector(".per"); sp.querySelector("span")?.remove(); if (k.p.side) sp.insertAdjacentHTML("beforeend", `<span>${esc(k.p.side)}</span>`); } art.querySelectorAll(".on").forEach((b) => b.classList.remove("on")); art.querySelector(`[data-i="${i}"]`).classList.add("on"); return k; };
   box.addEventListener("pointerover", (e) => {
     const b = e.target.closest(".ch [data-i]"); if (b && e.pointerType === "mouse" && !b.closest(".ch").classList.contains("open")) point(b.closest(".ch"), +b.dataset.i);
     const r = e.target.closest(".ring [data-i]"); if (r) slice(r);
@@ -310,6 +323,7 @@ function bindOverview(box) {
   const slice = (r) => { const art = r.closest(".ring"), i = r.dataset.i; art.querySelectorAll("li").forEach((li) => li.classList.toggle("on", li.dataset.i === i)); art.querySelectorAll(".arc").forEach((a) => a.classList.toggle("up", a.dataset.i === i)); art.querySelector(".disc p").textContent = art.querySelector(`li[data-i="${i}"] b`).textContent; };
   box.addEventListener("click", (e) => {
     const r = e.target.closest(".ring [data-i]"); if (r) return slice(r);
+    const vs = e.target.closest("[data-vs]"); if (vs) { go(`/compare?c=${vs.dataset.vs.split(",").map(encodeURIComponent).join(",")}`); scrollTo(0, 0); return; }
     const riv = e.target.closest(".riv tr[data-t]"); if (riv && !riv.classList.contains("on")) return go(`/${encodeURIComponent(riv.dataset.t)}`);
     const b = e.target.closest(".ch [data-i]"); if (!b) return;
     const art = b.closest(".ch"), i = +b.dataset.i, k = point(art, i); if (!k.p.url) return;

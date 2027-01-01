@@ -41,3 +41,5 @@ The page marks warning signs by these fixed rules (people.mjs, `signs`), never b
 An amount printed only in dollars: add `"show":"US$1.15 billion"` beside a rounded `crore`, which is then used for the size rule only.
 `serious` in a criminal matter needs an authority behind it: a case by the CBI, the Enforcement Directorate, the Serious Fraud Investigation Office, a regulator, or a police chargesheet or court summons against the company or its top people. A complaint a customer or borrower filed in a dispute with the company is shown, never flagged: every lender has them.
 A case about a person names that person in `what`, since the row on the page shows no other name.
+`stage` "paid" covers a penalty that was imposed and is not being fought, but `status` never says "paid" unless a document shows the payment: write "Penalty imposed, February 2024" instead.
+Pay for a bank or company that prints parts only: give the printed total. A sum you made yourself is not a printed total: leave pay out unless every part is quoted in `also`, and the page's `year` says what it leaves out ("FY26, without share options").

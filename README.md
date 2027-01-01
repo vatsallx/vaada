@@ -77,3 +77,11 @@ When a visitor opens a company not read yet, `worker/` reads its numbers from Sc
 ### The people
 
 Who runs a company, what they did before, who came and went, and where each case stands. `people.py T` cuts the parts that matter out of the annual report and the exchange filings, a reader follows `people.md`, a second one checks every fact by `people-check.md`, and `people.mjs build T` refuses anything that was changed after the check. Cases come from company filings, court and regulator orders only, always with their present stage. Warning signs follow fixed rules in `people.mjs`, the same for every company: accounts the auditor qualified or drew attention to; a chair, chief executive, finance head or auditor who resigned in two years; two of the top three jobs changing within a year; founders pledging 10% or more of their shares; an open criminal case, fraud probe, books investigation or agency search; and a case that is open, or was paid in two years, worth 5% or more of a year's profit.
+
+### Across companies
+
+`web/explore.js` holds four pages that all read one small file, `docs/data/all.json`, written by `pipeline/all.mjs`: **Latest** (newest results by the day they reached the exchange, from `filed.mjs`), **Sectors** (every company in a sector side by side), **Find** (plain conditions such as return on capital of at least 20%) and **Compare** (up to four companies on the same charts). A measure is only put side by side when both its meaning and its unit are the same.
+
+### New results without a computer on
+
+`.github/workflows/results.yml` runs every hour on GitHub. `new-results.mjs` adds a new quarter's sales and profit to a page only when the previous quarter in the same filings matches the page exactly. Run over all 225 companies with their last quarter hidden, it gave back 215 exactly, none wrong, and left 10 alone. The rest of a new quarter still needs the reading described above.

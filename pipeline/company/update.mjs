@@ -23,3 +23,4 @@ for (const t of args) {
     if (q !== was) mark(t, { numbers: today }); console.log(`${t}: ${was} to ${q}; new documents ${fresh.join(" ") || "none"}`);
   } catch (e) { save(D, docs); save(C, calls); console.log(`FAILED ${t} ${e.message.slice(0, 200)}`); }
 }
+await go("", "filed.mjs").catch((e) => console.log("filed.mjs FAILED", e.message.slice(0, 120))); // the day each quarter came in, for Latest
