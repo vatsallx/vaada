@@ -204,7 +204,7 @@ function steps(points) {
   for (let n = yearOf(points[0].period); n <= yearOf(points.at(-1).period); n++) out.push({ period: nameOf(n, q), p: by.get(n) || null });
   return out;
 }
-const unitSay = (v, unit) => { const s = inr(Math.abs(v)).replace(/^/, v < 0 ? "\u2212" : ""); return unit === "%" ? `${s}<small>%</small>` : unit === "₹" ? `₹${s}` : unit.startsWith("₹ ") ? `₹${s}<small>${esc(unit.slice(2))}</small>` : unit.startsWith("US$") ? `$${s}<small>${esc(unit.slice(3).trim())}</small>` : `${s}${unit ? `<small>${esc(unit)}</small>` : ""}`; };
+const unitSay = (v, unit) => { const m = v < 0 ? "\u2212" : "", n = inr(Math.abs(v)), s = m + n; return unit === "%" ? `${s}<small>%</small>` : unit === "₹" ? `${m}₹${n}` : unit.startsWith("₹ ") ? `${m}₹${n}<small>${esc(unit.slice(2))}</small>` : unit.startsWith("US$") ? `${m}$${n}<small>${esc(unit.slice(3).trim())}</small>` : `${s}${unit ? `<small>${esc(unit)}</small>` : ""}`; };
 
 const charts = []; // what each drawn chart holds, by number
 function chart({ name, note = "", unit, draw, points, color }) {

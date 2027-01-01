@@ -56,7 +56,10 @@ for (const f of readdirSync(P).sort()) {
   if (!row) continue; const d = f.slice(0, 10);
   line.push([d, +(steps.filter((s) => s.date > d).reduce((v, s) => v / s.k, +row[1])).toFixed(2)]);
 }
+// a company that split off a large business: the older price was for a different company, so the line starts after the split
+const cuts = acts ? acts.filter((a) => /de-?merger|spin.?off/i.test(a.subject || "") && a.exDate !== "-").map((a) => when(a.exDate)) : old?.cuts || [];
+for (const c of cuts) { const i = line.findIndex((p) => p[0] >= c); if (i > 0 && line[i][1] / line[i - 1][1] < 0.85) line.splice(0, i); }
 mkdirSync(new URL("nse/", new URL("../../data/next/", import.meta.url)), { recursive: true });
-writeFileSync(new URL(`nse/${t}.json`, new URL("../../data/next/", import.meta.url)), JSON.stringify({ basis: old ? old.basis : con ? "consolidated" : "standalone", quarters, steps, prices: line }));
+writeFileSync(new URL(`nse/${t}.json`, new URL("../../data/next/", import.meta.url)), JSON.stringify({ basis: old ? old.basis : con ? "consolidated" : "standalone", quarters, steps, cuts, prices: line }));
 const jump = line.slice(1).map((p, i) => [p[0], p[1] / line[i][1]]).filter((x) => x[1] < 0.72 || x[1] > 1.4);
 console.log(`${t}: ${quarters.length} quarters ${quarters[0]?.period} to ${quarters.at(-1)?.period}, segments ${quarters.at(-1)?.segments.length}, prices ${line.length}, splits ${JSON.stringify(steps.map((s) => [s.date, s.k]))}, jumps ${JSON.stringify(jump)}`);

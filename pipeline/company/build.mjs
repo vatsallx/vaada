@@ -6,6 +6,8 @@ const t = process.argv[2], snap = load(`snap/${t}.json`), nse = load(`nse/${t}.j
 const docs = [...load(`../raw/${t}/docs.json`), ...load(`../raw/${t}/manifest.json`).calls.map((c) => ({ id: c.id, label: `${c.quarter} call`, url: c.url }))];
 const num = (v) => { const x = parseFloat(String(v ?? "").replace(/[,%]/g, "")); return Number.isFinite(x) ? x : null; }, r1 = (x, n = 1) => (x === null || !Number.isFinite(x) ? null : +x.toFixed(n));
 const order = (p) => { const m = /^(?:Q([1-4]))?FY(\d\d)$/.exec(p); return +m[2] * 4 + (m[1] ? +m[1] - 4 : 0.5); };
+// companies that split off a large business: sales start with the first quarter without it, and ratios that still mix the two are left out
+const APART = { VEDL: { from: "Q3FY26", out: ["pe", "growth", "roe", "yield", "ret", "facts"] }, TMPV: { from: "Q3FY26", out: ["pe", "growth", "roe", "ret"] }, SIEMENS: { from: "Q3FY25", out: ["growth"] } }, apart = (x, k) => APART[x]?.out.includes(k);
 { // quarters the exchange's file left empty (insurers file in their own format) come from the results table; a history with many holes comes from it whole, so one line has one source
   const q = load(`../raw/${t}/financials.json`)?.tables.quarters, END = { Jun: 1, Sep: 2, Dec: 3, Mar: 4 }, row = (r) => q?.rows.find((x) => r.test(x.name))?.values.map(num) || [], S = row(/^(Sales|Revenue)/), N = row(/^Net Profit/);
   const there = new Map((q?.periods || []).map((p, i) => [`Q${END[p.slice(0, 3)]}FY${String((+p.slice(4) + (p.startsWith("Mar") ? 0 : 1)) % 100).padStart(2, "0")}`, { sales: S[i], profit: N[i] }]).filter(([p, x]) => /^Q\dFY\d\d$/.test(p) && Number.isFinite(x.sales) && Number.isFinite(x.profit)));
@@ -15,6 +17,7 @@ const order = (p) => { const m = /^(?:Q([1-4]))?FY(\d\d)$/.exec(p); return +m[2]
   // a company that listed recently has only a few quarters with the exchange: earlier ones come from the results table, if the two agree where they overlap
   if (there.size > nse.quarters.length && nse.quarters.length < 8 && agree) for (const [period, x] of there) if (!nse.quarters.some((y) => y.period === period)) nse.quarters.push({ segments: [], url: "", period, ...x });
   nse.quarters.sort((x, y) => order(x.period) - order(y.period));
+  if (APART[t]) nse.quarters = nse.quarters.filter((x) => order(x.period) >= order(APART[t].from));
   const end = Math.max(...nse.quarters.map((x) => order(x.period))); nse.quarters = nse.quarters.filter((x) => end - order(x.period) < 12); // three years, no older strays
 }
 const src = (x) => { const d = docs.find((y) => y.id === x.doc); return { label: d.label + (x.page ? `, page ${x.page}` : ""), url: d.url + (x.page ? `#page=${x.page}` : "") }; };
@@ -127,16 +130,16 @@ const ratiosOf = (f, price) => {
   return { lender, sales: sales.at(-1), growth: r1(g), margin: lender ? null : op, roce: T(f, "ratios", /^ROCE/), roe: T(f, "ratios", /^ROE/) ?? r1((T(f, "profit-loss", /^Net Profit/, ttm ? -2 : -1) / (T(f, "balance-sheet", /^Equity Capital/, -2) + T(f, "balance-sheet", /^Reserves/, -2))) * 100), debt: lender || eq === null ? null : r1(debt / (eq + res), 2), pe: eps > 0 && !oneOff && price && price / eps < 1000 ? r1(price / eps) : null };
 };
 const fin = load(`../raw/${t}/financials.json`), me = ratiosOf(fin, close[1]), cap = Math.round((num(snap.cap) * close[1]) / num(snap.price));
-const ratios = [["Market value", `₹${cap.toLocaleString("en-IN")}`, "crore"], ["Price to earnings", me.pe], ["Price to book", r1(close[1] / num(snap.book))], ["Return on equity", num(snap.roe), "%"], lender ? null : ["Return on capital", num(snap.roce), "%"], lender ? null : ["Operating margin", me.margin, "%"], lender ? null : ["Debt to equity", me.debt], ["Sales growth, 3 years", me.growth, "%"], ["Dividend yield", num(snap.yield), "%"]].filter((x) => x && x[1] !== null).map(([name, value, unit]) => ({ name, value, unit: unit || "" }));
+const ratios = [["Market value", `₹${cap.toLocaleString("en-IN")}`, "crore"], ["Price to earnings", apart(t, "pe") ? null : me.pe], ["Price to book", r1(close[1] / num(snap.book))], ["Return on equity", apart(t, "roe") ? null : num(snap.roe), "%"], lender ? null : ["Return on capital", num(snap.roce), "%"], lender ? null : ["Operating margin", me.margin, "%"], lender ? null : ["Debt to equity", me.debt], ["Sales growth, 3 years", apart(t, "growth") ? null : me.growth, "%"], ["Dividend yield", apart(t, "yield") ? null : num(snap.yield), "%"]].filter((x) => x && x[1] !== null).map(([name, value, unit]) => ({ name, value, unit: unit || "" }));
 // rivals
 const close1 = (x) => +(readFileSync(at(`../prices/${close[0]}.csv`), "utf8").match(new RegExp(`^${x.replace(/[&-]/g, "\\$&")},[^,]*,(.*)$`, "m"))?.[1] || 0);
 const names = new Map(load("../../web/data/tickers.json").map((c) => [c[0], c[1]]));
 // rivals: chosen by hand, and when a list is long the five nearest in size
 const same = rivals(t).length ? rivals(t) : [t];
 const near = (a) => { if (a.length <= 6) return a; const i = a.findIndex((p) => p.ticker === t), from = Math.max(0, Math.min(i - 2, a.length - 6)); return a.slice(from, from + 6); };
-const peers = near(same.map((x) => { const f = load(`../raw/${x}/financials.json`); return f && { ticker: x, name: names.get(x) || x, ...ratiosOf(f, close1(x)) }; }).filter(Boolean).sort((a, b) => b.sales - a.sales));
+const peers = near(same.map((x) => { const f = load(`../raw/${x}/financials.json`); return f && { ticker: x, name: names.get(x) || x, ...ratiosOf(f, close1(x)), ...Object.fromEntries(["pe", "growth", "roe"].filter((k) => apart(x, k)).map((k) => [k, null])) }; }).filter(Boolean).sort((a, b) => b.sales - a.sales));
 const rr = fin.tables.ratios, rl = rr?.rows.find((r) => (lender ? /^ROE/ : /^ROCE/).test(r.name)), rp = rl ? rr.periods.map((p, i) => ({ period: `FY${p.slice(-2)}`, value: num(rl.values[i]), ok: /^Mar \d{4}$/.test(p) })).filter((p) => p.ok && p.value !== null).map(({ period, value }) => ({ period, value })) : [];
-const ret = rp.length > 2 ? { name: lender ? "Return on equity" : "Return on capital", unit: "%", points: rp } : null;
+const ret = rp.length > 2 && !apart(t, "ret") ? { name: lender ? "Return on equity" : "Return on capital", unit: "%", points: rp } : null;
 // owners
 const sh = fin.tables.shareholding, OWN = { Promoters: "Founders and parent", FIIs: "Foreign funds", DIIs: "Indian funds", Government: "Government", Public: "Public", Others: "Others" };
 const owners = sh && { title: "Owners", period: sh.periods.at(-1), parts: sh.rows.map((r) => ({ name: OWN[r.name.replace(/\s*\+$/, "")], value: num(r.values.at(-1)) })).filter((p) => p.name && p.value >= 0.1).sort((a, b) => (a.name === "Others") - (b.name === "Others") || b.value - a.value) };
@@ -200,6 +203,6 @@ if (process.argv[3] === "numbers") { // results day: the money, the price and th
   writeFileSync(at(`view/${t}.json`), JSON.stringify({ ...was, close: { date: close[0], price: close[1] }, prices: nse.prices, ratios, quarters: nse.quarters.map((q) => ({ period: q.period, sales: q.sales, profit: q.profit })), ret, owners, peers }));
   console.log(`${t}: numbers to ${nse.quarters.at(-1).period}, price of ${close[0]}`); process.exit(0);
 }
-writeFileSync(at(`view/${t}.json`), JSON.stringify({ about: sheet.about, sector: S.name, industry: snap.industry, lender, close: { date: close[0], price: close[1] }, prices: nse.prices, ratios, quarters: nse.quarters.map((q) => ({ period: q.period, sales: q.sales, profit: q.profit })), ret, measures, mix, divisions, facts, owners, peers }));
+writeFileSync(at(`view/${t}.json`), JSON.stringify({ about: sheet.about, sector: S.name, industry: snap.industry, lender, close: { date: close[0], price: close[1] }, prices: nse.prices, ratios, quarters: nse.quarters.map((q) => ({ period: q.period, sales: q.sales, profit: q.profit })), ret, measures, mix, divisions, facts: apart(t, "facts") ? [] : facts, owners, peers }));
 console.log(`${t}: ${measures.length} measures (${byCode} numbers by code, ${byModel} by the reader), ${mix.length} splits [${mix.map((m) => m.title + " " + Math.round(m.parts.reduce((a, p) => a + p.value, 0))).join(", ")}], ${divisions.length} divisions [${divisions.map((d) => `${d.name} ${d.points.length}`).join(", ")}], ${facts.length} facts, ${peers.length} rivals${clash.length ? "\n  DIFFER " + clash.join("; ") : ""}${odd.length ? "\n  ODD " + odd.join("; ") : ""}${judged ? `\n  CHECKED${gone.length ? ", dropped " + gone.join(", ") : ""}` : ""}`);
 writeFileSync(at(`work/${t}.review.json`), JSON.stringify({ odd, clash, print, judged: Boolean(judged), gone }));
