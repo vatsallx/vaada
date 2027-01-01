@@ -19,24 +19,29 @@ const numbersFor = (t) => {
 };
 const numbers = new Map(json("tickers").map(([t]) => [t, numbersFor(t)]));
 rmSync(OUT, { recursive: true, force: true });
-mkdirSync(new URL("data/", OUT), { recursive: true });
+mkdirSync(new URL("data/", OUT), { recursive: true }); mkdirSync(new URL("view/", OUT));
 for (const f of ["app.js", "card.js", "styles.css"]) copyFileSync(new URL(f, WEB), new URL(f, OUT));
 writeFileSync(new URL(".nojekyll", OUT), "");
 
 const put = (f, d) => writeFileSync(new URL(`data/${f}.json`, OUT), JSON.stringify(d));
-const index = json("index");
+const VIEW = new URL("../data/next/view/", import.meta.url); // the overview of a company (data/next/build.mjs)
+const index = json("index").map((c) => ({ ...c, view: existsSync(new URL(`${encodeURIComponent(c.ticker)}.json`, VIEW)) || undefined }));
 // a new version of the script or styles gets a new address, so nobody sees a stale mix
 const stamp = (f) => `${f}?v=${createHash("sha1").update(readFileSync(new URL(f, WEB))).digest("hex").slice(0, 8)}`;
 const shell = readFileSync(new URL("index.html", WEB), "utf8").replace('"app.js"', `"${stamp("app.js")}"`).replace('"styles.css"', `"${stamp("styles.css")}"`).replace("<html ", `<html data-public data-live="${LIVE}" `);
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 let figures = 0;
-for (const { ticker } of index) {
+for (const { ticker, view } of index) {
   const d = json(ticker);
   d.numbers = numbers.get(ticker) || undefined;
   put(ticker, d);
+  const enc = encodeURIComponent(ticker);
+  if (view) copyFileSync(new URL(`${enc}.json`, VIEW), new URL(`view/${enc}.json`, OUT));
+  // ask for the company's data with the page itself, not after the script has run
+  const early = [`data/${enc}.json`, ...(view ? [`view/${enc}.json`] : []), "data/tickers.json", "data/index.json"].map((f) => `<link rel="preload" as="fetch" crossorigin href="${f}">`).join("\n");
   // GitHub answers /vaada/INFY with INFY.html, so a shared link is a real page with its own title
   const title = esc(d.due ? `${d.company}: ${d.counts.kept} of ${d.due} kept` : `${d.company}: ${d.counts.pending} pending`);
-  writeFileSync(new URL(`${encodeURIComponent(ticker)}.html`, OUT), shell.replace("<title>Vaada</title>", `<title>${title}</title>\n<meta property="og:title" content="${title}">\n<meta property="og:site_name" content="Vaada">`));
+  writeFileSync(new URL(`${encodeURIComponent(ticker)}.html`, OUT), shell.replace("<title>Vaada</title>", `<title>${title}</title>\n<meta property="og:title" content="${title}">\n<meta property="og:site_name" content="Vaada">\n${early}`));
 }
 put("index", index);
 put("tickers", json("tickers"));

@@ -13,7 +13,8 @@ const WORD = { kept: "Kept", missed: "Missed", dropped: "Dropped", pending: "Pen
 const ORDER = ["kept", "missed", "dropped", "pending"];
 
 let tickers = [];        // every listed company: [symbol, name], and its BSE code when it is only on BSE
-let built = new Set();   // the ones whose page already exists
+let built = new Map();   // the ones with a page already made: { view } says whether it has an overview
+let turn = 0;            // which company was asked for last
 let page = null;
 let poll = 0;
 
@@ -44,20 +45,84 @@ async function route() {
   const hit = tickers.find((c) => c[0] === ticker) || tickers.find((c) => c[2] === ticker);
   if (!hit) { go("/", true); return; }
   if (hit[0] !== ticker) { go(`/${encodeURIComponent(hit[0])}`, true); return; }
-  if (built.has(ticker)) { await show(ticker); return; }
-  page = null;
-  if (!PUBLIC) {
-    // being read right now: show where it has got to
-    const st = await getJson(`/api/status/${encodeURIComponent(ticker)}`).catch(() => ({}));
-    if (st.state === "building") { swap(() => wait(hit)); return; }
-  }
-  swap(() => unread(hit));
+  open(hit);
 }
 
-async function show(ticker) {
-  page = await getJson(`${BASE}/data/${encodeURIComponent(ticker)}.json`);
-  swap(result);
+/* everything held on a company: what is saved opens at once, and a company with nothing but numbers also gets today's */
+const KEYS = { "Quarterly results": "quarters", "Profit and loss": "profit-loss", "Balance sheet": "balance-sheet", "Cash flow": "cash-flow", Ratios: "ratios", Shareholding: "shareholding" };
+const keyed = (n) => (n?.tables ? { ...n, tables: Array.isArray(n.tables) ? Object.fromEntries(n.tables.map((t) => [KEYS[t.title], t])) : n.tables } : null);
+const read = (url, ms = 20000) => fetch(url, { signal: AbortSignal.timeout(ms) }).then(async (r) => (r.ok ? { n: await r.json() } : { none: r.status === 404 })).catch(() => ({}));
+async function open(hit) {
+  const ticker = hit[0], t = encodeURIComponent(ticker), have = built.get(ticker), mine = ++turn, here = () => mine === turn;
+  if (have) {
+    const [d, v] = await Promise.all([read(`${BASE}/data/${t}.json`), have.view ? read(`${BASE}/view/${t}.json`) : {}]);
+    if (!here()) return;
+    if (!d.n) return swap(() => stuck(hit, () => open(hit)));
+    const numbers = d.n.numbers || (PUBLIC ? null : (await read(`/api/numbers/${t}`, 30000)).n);
+    if (here()) swap(() => company(hit, { promises: d.n, view: v.n || null, numbers: keyed(numbers) }));
+    return;
+  }
+  if (!PUBLIC) {
+    const st = await getJson(`/api/status/${t}`).catch(() => ({}));
+    if (!here()) return;
+    if (st.state === "building") return swap(() => wait(hit));
+  }
+  let shown = null, drawn = false;
+  const put = (n) => { if (!here() || (shown && JSON.stringify(shown.tables) === JSON.stringify(n.tables))) return; const first = !shown; shown = n; const c = { promises: null, view: null, numbers: keyed(n) }; if (first) swap(() => company(hit, c)); else if (!app.querySelector(".co2.used")) company(hit, c, true); };
+  const soft = setTimeout(() => { if (here() && !shown) { drawn = true; swap(() => ghost(hit)); } }, 250); // only when there is a wait worth showing
+  const live = PUBLIC ? (LIVE ? read(`${LIVE}/${t}`, 15000) : Promise.resolve({ none: true })) : read(`/api/numbers/${t}`, 30000);
+  const saved = PUBLIC ? await read(`${BASE}/numbers/${t}.json`, 8000) : {};
+  if (saved.n) { clearTimeout(soft); put(saved.n); }
+  const now = await live; clearTimeout(soft);
+  if (now.n) put(now.n); else if (!shown && here()) swap(() => stuck(hit, now.none ? null : () => open(hit)));
 }
+const headOf = ([ticker, name]) => `<p class="tk2">${esc(ticker)}</p><h1 class="name">${esc(name.replace(/ (Limited|Ltd\.?)$/i, ""))}</h1>`;
+function bare(hit, html) { page = null; document.title = `${hit[1]}: Vaada`; shareBtn.hidden = true; app.innerHTML = `<section class="result co2">${headOf(hit)}${html}</section>`; scrollTo(0, 0); const root = app.firstElementChild; requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("in"))); return root; }
+function ghost(hit) { bare(hit, `<div class="panel here" aria-busy="true">${GHOST}</div>`); }
+function stuck(hit, again) { const r = bare(hit, `<div class="panel here"><h2 class="step">${again ? "Could not reach the numbers" : "No numbers on record"}</h2>${again ? `<button type="button" class="go">Try again</button>` : ""}</div>`); r.querySelector(".go")?.addEventListener("click", again); }
+
+/* a company not read yet: read it now, and say where it has got to */
+const FAIL = { "sign-in": "Claude is signed out", "no-calls": "No earnings calls on record" };
+function wait([ticker, company]) {
+  document.title = `${company}: Vaada`;
+  shareBtn.hidden = true;
+  app.innerHTML = `<section class="result waiting in"><p class="co"><span class="tk">${esc(ticker)}</span>${esc(company)}</p><h1 class="step" id="step"></h1><div class="meter"><i class="fill" id="fill"></i></div></section>`;
+  const step = document.getElementById("step");
+  const fill = document.getElementById("fill");
+  let said = "";
+  const say = (text, part, stopped) => {
+    fill.style.setProperty("--p", part);
+    fill.classList.toggle("stopped", Boolean(stopped));
+    if (text === said) return;
+    said = text;
+    step.classList.add("out");
+    setTimeout(() => { step.textContent = text; step.classList.remove("out"); }, calm ? 0 : 260);
+  };
+  const paint = (s) => {
+    if (s.state === "failed") return say(FAIL[s.why] || "Could not finish", 0, true);
+    if (s.step === "waiting") return say("In line", 0.02);
+    if (s.step === "reading") return say(s.done ? `Read ${s.done} of ${s.total} calls` : `Reading ${s.total} calls`, 0.1 + 0.6 * (s.done / (s.total || 1)));
+    if (s.step === "matching") return say("Matching promises to results", 0.78);
+    if (s.step === "checking") return say("Checking every verdict", 0.92);
+    return say("Finding the calls", 0.05);
+  };
+  const tick = async () => {
+    if (!document.getElementById("fill")) return;
+    const s = await getJson(`${BASE}/api/status/${encodeURIComponent(ticker)}`).catch(() => ({ state: "failed" }));
+    if (s.state === "ready") { fill.style.setProperty("--p", 1); built.set(ticker, {}); setTimeout(() => route(), calm ? 0 : 700); return; }
+    paint(s);
+    if (s.state !== "failed") poll = setTimeout(tick, 2500);
+  };
+  getJson(`${BASE}/api/build/${encodeURIComponent(ticker)}`, { method: "POST" }).then((s) => {
+    if (s.state === "ready") { built.set(ticker, {}); route(); return; }
+    paint(s);
+    if (s.state !== "failed") poll = setTimeout(tick, 2500);
+  }).catch(() => say("Could not finish", 0, true));
+  paint({});
+}
+
+// the shape of the page while its numbers are on the way
+const GHOST = `<div class="ghost" aria-hidden="true"><i class="h"></i>${Array.from({ length: 9 }, (_, r) => `<div style="--i:${r}"><i style="--w:${[64, 118, 82, 126, 58, 104, 70, 96, 112][r]}px"></i>${"<i></i>".repeat(6)}</div>`).join("")}</div>`;
 
 /* home */
 function home() {
@@ -109,235 +174,268 @@ function home() {
   q.focus({ preventScroll: true });
 }
 
-/* a company not read yet: read it now, and say where it has got to */
-const FAIL = { "sign-in": "Claude is signed out", "no-calls": "No earnings calls on record" };
-function wait([ticker, company]) {
-  document.title = `${company}: Vaada`;
-  shareBtn.hidden = true;
-  app.innerHTML = `<section class="result waiting in"><p class="co"><span class="tk">${esc(ticker)}</span>${esc(company)}</p><h1 class="step" id="step"></h1><div class="meter"><i class="fill" id="fill"></i></div></section>`;
-  const step = document.getElementById("step");
-  const fill = document.getElementById("fill");
-  let said = "";
-  const say = (text, part, stopped) => {
-    fill.style.setProperty("--p", part);
-    fill.classList.toggle("stopped", Boolean(stopped));
-    if (text === said) return;
-    said = text;
-    step.classList.add("out");
-    setTimeout(() => { step.textContent = text; step.classList.remove("out"); }, calm ? 0 : 260);
-  };
-  const paint = (s) => {
-    if (s.state === "failed") return say(FAIL[s.why] || "Could not finish", 0, true);
-    if (s.step === "waiting") return say("In line", 0.02);
-    if (s.step === "reading") return say(s.done ? `Read ${s.done} of ${s.total} calls` : `Reading ${s.total} calls`, 0.1 + 0.6 * (s.done / (s.total || 1)));
-    if (s.step === "matching") return say("Matching promises to results", 0.78);
-    if (s.step === "checking") return say("Checking every verdict", 0.92);
-    return say("Finding the calls", 0.05);
-  };
-  const tick = async () => {
-    if (!document.getElementById("fill")) return;
-    const s = await getJson(`${BASE}/api/status/${encodeURIComponent(ticker)}`).catch(() => ({ state: "failed" }));
-    if (s.state === "ready") { fill.style.setProperty("--p", 1); built.add(ticker); setTimeout(() => show(ticker), calm ? 0 : 700); return; }
-    paint(s);
-    if (s.state !== "failed") poll = setTimeout(tick, 2500);
-  };
-  getJson(`${BASE}/api/build/${encodeURIComponent(ticker)}`, { method: "POST" }).then((s) => {
-    if (s.state === "ready") { built.add(ticker); show(ticker); return; }
-    paint(s);
-    if (s.state !== "failed") poll = setTimeout(tick, 2500);
-  }).catch(() => say("Could not finish", 0, true));
-  paint({});
+/* ---- the company ---- */
+const num = (v) => { const x = parseFloat(String(v).replace(/,/g, "").replace("%", "")); return Number.isFinite(x) ? x : null; };
+const inr = (x) => Number(x).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const withUnit = (v, unit) => (unit === "%" ? `${inr(v)}%` : unit === "Rs crore" ? `₹${inr(v)} crore` : unit.startsWith("US$") ? `$${inr(v)}${unit.slice(3).trim() ? ` ${unit.slice(3).trim()}` : ""}` : unit ? `${inr(v)} ${unit}` : inr(v));
+// the unit sits back, the figure leads
+const figure = (say) => { const m = /^(.*\d)( (?:crore|bn|million|lakh))$/.exec(say); return m ? `${esc(m[1])}<small>${m[2]}</small>` : esc(say).replace(/^-/, "\u2212"); };
+const source = (x) => `<p class="by">${esc([x.speaker, x.role].filter(Boolean).join(", "))}${x.speaker ? "<br>" : ""}<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.quarter)} call, ${day(x.date)}</a></p>`;
+
+// columns on a shared baseline. points: [{ label, v }], v null where nothing was reported: the gap stays a gap
+function columns(points, on) {
+  const vs = points.map((p) => p.v).filter((v) => v !== null);
+  const hi = Math.max(0, ...vs), lo = Math.min(0, ...vs), span = hi - lo || 1;
+  return `<div class="cols" style="--zero:${(hi / span).toFixed(4)}">${points.map((p, i) => p.v === null
+    ? `<span class="col none"><em>${esc(p.label)}</em></span>`
+    : `<button type="button" class="col${i === on ? " on" : ""}${p.v < 0 ? " under" : ""}" data-i="${i}" style="--h:${(Math.abs(p.v) / span).toFixed(4)};--i:${i}" aria-label="${esc(p.label)}: ${esc(p.say)}"><i></i><em>${esc(p.label)}</em></button>`).join("")}</div>`;
 }
 
-/* the reported numbers, newest eight periods of each table */
-const latest = (el) => el.querySelectorAll(".scroll").forEach((x) => { x.scrollLeft = x.scrollWidth; }); // where a table is wider than the screen, open on the newest period
-function numbersHtml(n, hidden) {
-  const KEEP = 8;
-  const tables = n.tables.map((t) => {
-    const from = Math.max(t.periods.length - KEEP, 0);
-    return `<section class="tbl"><h3>${esc(t.title)}</h3><div class="scroll"><table><thead><tr><th></th>${t.periods.slice(from).map((p) => `<th>${esc(p)}</th>`).join("")}</tr></thead><tbody>${t.rows.map((r) => `<tr><th>${esc(plain(r.name))}</th>${r.values.slice(from).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
-  }).join("");
-  return `<div class="numbers" id="numbers"${hidden ? " hidden" : ""}>${tables}<p class="by"><a href="${esc(n.source)}" target="_blank" rel="noopener">${n.basis === "consolidated" ? "Consolidated" : "Standalone"}, Rs crore</a></p></div>`;
+
+/* ---- overview ---- */
+const nice = (p) => (p.length === 6 ? `${p.slice(0, 2)} ${p.slice(2)}` : p);
+const yearOf = (p) => (p.length === 6 ? +p.slice(4) * 4 + +p[1] : +p.slice(2));
+const nameOf = (n, q) => (q ? `Q${((n - 1) % 4) + 1}FY${String(Math.floor((n - 1) / 4)).padStart(2, "0")}` : `FY${String(n).padStart(2, "0")}`);
+// every quarter from the first to the last has its place; one that was not reported stays empty
+function steps(points) {
+  const q = points[0].period.length === 6, by = new Map(points.map((p) => [yearOf(p.period), p])), out = [];
+  for (let n = yearOf(points[0].period); n <= yearOf(points.at(-1).period); n++) out.push({ period: nameOf(n, q), p: by.get(n) || null });
+  return out;
+}
+const unitSay = (v, unit) => { const s = inr(Math.abs(v)).replace(/^/, v < 0 ? "\u2212" : ""); return unit === "%" ? `${s}<small>%</small>` : unit === "₹" ? `₹${s}` : unit.startsWith("₹ ") ? `₹${s}<small>${esc(unit.slice(2))}</small>` : unit.startsWith("US$") ? `$${s}<small>${esc(unit.slice(3).trim())}</small>` : `${s}${unit ? `<small>${esc(unit)}</small>` : ""}`; };
+
+const charts = []; // what each drawn chart holds, by number
+function chart({ name, note = "", unit, draw, points, color }) {
+  const s = steps(points), id = charts.push({ s, unit, points }) - 1, last = s.length - 1, n = s.length;
+  const vs = points.map((p) => p.value), W = 360, H = 112;
+  let body;
+  if (draw === "line") {
+    const lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo || Math.abs(hi) || 1) * 0.14, x = (i) => 6 + (i / Math.max(n - 1, 1)) * (W - 12), y = (v) => 8 + (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (H - 16);
+    let d = "", up = false; const dots = [];
+    s.forEach((k, i) => { if (!k.p) { up = false; return; } d += `${up ? "L" : "M"}${x(i).toFixed(1)} ${y(k.p.value).toFixed(1)}`; if (!up && !s[i + 1]?.p) dots.push(i); up = true; });
+    body = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="${d}"/></svg>${s.map((k, i) => (k.p ? `<button type="button" class="spot${i === last ? " on" : ""}${dots.includes(i) ? " lone" : ""}" data-i="${i}" style="left:${((x(i) / W) * 100).toFixed(2)}%;--y:${((y(k.p.value) / H) * 100).toFixed(2)}%;--w:${(100 / n).toFixed(2)}%" aria-label="${nice(k.period)}: ${esc(inr(k.p.value))}"></button>` : "")).join("")}`;
+  } else {
+    const hi = Math.max(0, ...vs), lo = Math.min(0, ...vs), span = hi - lo || 1;
+    body = s.map((k, i) => (k.p ? `<button type="button" class="bar1${i === last ? " on" : ""}${k.p.value < 0 ? " neg" : ""}" data-i="${i}" style="--h:${(Math.abs(k.p.value) / span).toFixed(4)};--z:${(-lo / span).toFixed(4)};--i:${i}" aria-label="${nice(k.period)}: ${esc(inr(k.p.value))}"><i></i></button>` : `<span class="bar1"></span>`)).join("");
+  }
+  return `<article class="ch" data-c="${id}"><h3>${esc(name)}</h3><p class="val">${unitSay(s[last].p.value, unit)}</p><p class="per">${nice(s[last].period)}${note ? `<span>${esc(note)}</span>` : ""}</p><div class="plot ${draw}">${body}</div><p class="ends"><span>${nice(s[0].period)}</span><span>${nice(s[last].period)}</span></p><div class="proof"><div><div class="in-proof"></div></div></div></article>`;
 }
 
-/* a company's numbers: the saved copy at once if there is one, then today's from Screener. show() may be called twice. */
-async function loadNumbers(ticker, show) {
-  const t = encodeURIComponent(ticker);
-  const read = (url, ms) => fetch(url, { signal: AbortSignal.timeout(ms) }).then(async (r) => (r.ok ? { n: await r.json() } : { none: r.status === 404 })).catch(() => ({}));
-  if (!PUBLIC) { show(await read(`/api/numbers/${t}`, 30000)); return; }
-  const live = LIVE ? read(`${LIVE}/${t}`, 15000) : Promise.resolve({ none: true });
-  const saved = await read(`${BASE}/numbers/${t}.json`, 8000);
-  if (saved.n) show(saved);
-  const now = await live;
-  if (now.n ? JSON.stringify(now.n.tables) !== JSON.stringify(saved.n?.tables) : !saved.n) show(now);
+// a ring, largest part first, dark to light
+const tone = (i, n) => `color-mix(in oklab, var(--blue), #fff ${Math.round((i / Math.max(n, 3)) * 86)}%)`;
+function ring(m) {
+  const all = m.parts.reduce((a, p) => a + p.value, 0), R = 44, C = 2 * Math.PI * R, n = m.parts.length; let at = 0;
+  const arcs = m.parts.map((p, i) => { const len = (p.value / all) * C, s = `<circle class="arc" data-i="${i}" r="${R}" cx="60" cy="60" stroke="${tone(i, n)}" stroke-dasharray="${Math.max(len - (n > 1 ? 1.6 : 0), 0.6).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-at).toFixed(2)}"/>`; at += len; return s; }).join("");
+  const when = m.period.length > 6 ? m.period : nice(m.period);
+  return `<article class="ring"><h3>${esc(m.title)}</h3><p class="per">${esc(when)}${m.note ? `<span>${esc(m.note)}</span>` : ""}</p><div class="both"><div class="disc"><svg viewBox="0 0 120 120" aria-hidden="true">${arcs}</svg><p>${inr(Math.round(m.parts[0].value * 10) / 10)}%</p></div><ul>${m.parts.map((p, i) => `<li data-i="${i}"${i ? "" : ' class="on"'}><i style="background:${tone(i, n)}"></i><span>${esc(p.name)}</span><b>${inr(Math.round(p.value * 10) / 10)}%</b></li>`).join("")}</ul></div>${m.url ? `<p class="by"><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.label)}</a></p>` : ""}</article>`;
 }
 
-// the shape of the page while its numbers are on the way
-const GHOST = `<div class="ghost" aria-hidden="true"><i class="h"></i>${Array.from({ length: 9 }, (_, r) => `<div style="--i:${r}"><i style="--w:${[64, 118, 82, 126, 58, 104, 70, 96, 112][r]}px"></i>${"<i></i>".repeat(6)}</div>`).join("")}</div>`;
+function overviewHtml(v) {
+  const two = (arr) => `<div class="two">${arr.join("")}</div>`, part = (title, html) => (html ? `<section class="part"><h2>${title}</h2>${html}</section>` : "");
+  const q = v.quarters.filter((x) => x.sales !== null), pts = (f) => q.map((x) => ({ period: x.period, value: f(x) })).filter((p) => p.value !== null);
+  const results = [chart({ name: "Sales", unit: "₹ crore", draw: "bars", points: pts((x) => Math.round(x.sales)) }), chart({ name: "Net profit", unit: "₹ crore", draw: "bars", points: pts((x) => Math.round(x.profit)) }), chart({ name: "Profit kept from each ₹100 of sales", unit: "₹", draw: "line", points: pts((x) => +((x.profit / x.sales) * 100).toFixed(1)) }), v.ret && chart({ ...v.ret, draw: "line" })].filter(Boolean);
+  const peers = v.peers.length > 1 ? `<div class="wide"><table class="riv"><thead><tr><th></th><th>Sales, ₹ crore</th><th>3 year growth</th>${v.lender ? "" : "<th>Operating margin</th>"}<th>${v.lender ? "Return on equity" : "Return on capital"}</th><th>Price to earnings</th></tr></thead><tbody>${v.peers.map((p) => { const c = (x, u = "") => `<td>${x === null || x === undefined ? "" : `${String(inr(x)).replace("-", "\u2212")}${u}`}</td>`; return `<tr data-t="${esc(p.ticker)}"${p.ticker === v.ticker ? ' class="on"' : ""}><th><button type="button">${esc(p.name.replace(/ (Limited|Ltd\.?)$/i, ""))}</button></th>${c(p.sales)}${c(p.growth, "%")}${v.lender ? "" : c(p.margin, "%")}${c(v.lender ? p.roe : p.roce, "%")}${c(p.pe)}</tr>`; }).join("")}</tbody></table></div>` : "";
+  return `<div class="price"><div class="pline"></div><div class="spans" role="group">${[["1", "1 year"], ["3", "3 years"]].map(([y, w]) => `<button type="button" data-y="${y}" aria-pressed="${y === "1"}">${w}</button>`).join("")}</div></div>
+    <dl class="key">${v.ratios.map((r) => `<div><dt>${esc(r.name)}</dt><dd>${esc(typeof r.value === "number" ? inr(r.value) : r.value).replace("-", "\u2212")}${r.unit ? `<small>${r.unit}</small>` : ""}</dd></div>`).join("")}</dl>
+    ${part("Results", two(results))}
+    ${part("Where sales come from", v.mix.length ? two(v.mix.map(ring)) : "").replace("Where sales come from", v.lender ? "What it lends" : "Where sales come from")}
+    ${part("How it runs", v.measures.length ? two(v.measures.map(chart)) : "")}
+    ${part("Who it sells through", v.facts.some((f) => f.name === "Dealers") ? `<dl class="key facts3">${v.facts.map((f) => `<div><dt>${esc(f.name)}</dt><dd>${esc(typeof f.value === "number" ? inr(f.value) : f.value)}</dd></div>`).join("")}</dl><p class="by"><a href="${esc(v.facts[0].url)}" target="_blank" rel="noopener">${esc(v.facts[0].label)}</a></p>` : "")}
+    ${part("Rivals", peers)}
+    ${part("Owners", v.owners ? `<div class="two one">${ring({ ...v.owners, title: "" })}</div>` : "")}`;
+}
 
-/* a company whose calls have not been read: its numbers, and the way to read the calls */
-function unread(hit) {
-  const [ticker, company] = hit;
-  document.title = `${company}: Vaada`;
-  shareBtn.hidden = true;
-  app.innerHTML = `<section class="result unread">
-    <p class="co"><span class="tk">${esc(ticker)}</span>${esc(company)}</p>
-    <div class="under">
-      <div class="views" role="tablist"><button type="button" role="tab" data-v="numbers" aria-selected="true">Numbers</button><button type="button" role="tab" data-v="ask" aria-selected="false">Promises</button></div>
-    </div>
-    <div class="numbers" id="numbers" aria-busy="true">${GHOST}</div>
-    <div class="ask" id="ask" hidden><h1 class="step">Calls not read yet</h1>${PUBLIC ? "" : `<button type="button" class="go" id="read">Connect Claude</button>`}</div>
-  </section>`;
-  scrollTo(0, 0);
-  const root = app.firstElementChild;
-  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("in")));
-  const panels = { numbers: root.querySelector(".numbers"), ask: root.querySelector(".ask") };
-  const load = () => loadNumbers(ticker, ({ n, none }) => {
-    const box = panels.numbers;
-    if (!box.isConnected) return; // the visitor has moved on
-    const settle = () => {
-      if (n) {
-        const made = document.createElement("template");
-        made.innerHTML = numbersHtml(n, false);
-        box.innerHTML = made.content.firstElementChild.innerHTML;
-        latest(box);
-      } else {
-        box.innerHTML = none ? `<h1 class="step">No numbers on record</h1>` : `<h1 class="step">Could not reach the numbers</h1><button type="button" class="go">Try again</button>`;
-        box.querySelector(".go")?.addEventListener("click", () => { box.innerHTML = GHOST; box.setAttribute("aria-busy", "true"); load(); });
-      }
-      box.removeAttribute("aria-busy");
-    };
-    if (calm || !box.hasAttribute("aria-busy")) { settle(); return; }
-    box.classList.add("turning");
-    setTimeout(() => { settle(); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove("turning"))); }, 220);
+// the price: one line, and a finger on it
+function priceLine(box, v, head) {
+  const el = box.querySelector(".pline"); let years = 1, set = [];
+  const show = (i) => { const [d, p] = set[i], a = set[0][1], ch = ((p - a) / a) * 100; head.querySelector(".now").textContent = `₹${p.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; head.querySelector(".chg").textContent = `${ch < 0 ? "\u2212" : "+"}${Math.abs(ch).toFixed(1)}%`; head.querySelector(".since").textContent = i === set.length - 1 ? `${years === 1 ? "1 year" : "3 years"} to ${day(d)}` : `${day(set[0][0])} to ${day(d)}`; };
+  const draw = () => {
+    const end = new Date(v.close.date), from = new Date(end); from.setFullYear(end.getFullYear() - years); set = v.prices.filter((p) => new Date(p[0]) >= from);
+    const ps = set.map((p) => p[1]), lo = Math.min(...ps), hi = Math.max(...ps), W = 1000, H = 260, t0 = +new Date(set[0][0]), t1 = +new Date(set.at(-1)[0]);
+    const x = (d) => ((+new Date(d) - t0) / (t1 - t0)) * W, y = (p) => 14 + (1 - (p - lo) / (hi - lo || 1)) * (H - 28);
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="${set.map(([d, p], i) => `${i ? "L" : "M"}${x(d).toFixed(1)} ${y(p).toFixed(1)}`).join("")}"/></svg><i class="hair" hidden></i><i class="dot"></i>`;
+    el.at = (i) => [(x(set[i][0]) / W) * 100, (y(set[i][1]) / H) * 100];
+    place(set.length - 1); show(set.length - 1); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("drawn-in")));
+  };
+  const place = (i, hair) => { const [a, b] = el.at(i), dot = el.querySelector(".dot"), h = el.querySelector(".hair"); dot.style.left = h.style.left = `${a}%`; dot.style.top = `${b}%`; h.hidden = !hair; };
+  el.addEventListener("pointermove", (e) => { const r = el.getBoundingClientRect(), f = (Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1)) * 100; let best = 0; set.forEach((_, i) => { if (Math.abs(el.at(i)[0] - f) < Math.abs(el.at(best)[0] - f)) best = i; }); place(best, true); show(best); });
+  el.addEventListener("pointerleave", () => { place(set.length - 1); show(set.length - 1); });
+  box.querySelector(".spans").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || +b.dataset.y === years) return; years = +b.dataset.y; box.querySelectorAll(".spans button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); el.classList.remove("drawn-in"); draw(); });
+  draw();
+}
+
+function bindOverview(box) {
+  const point = (art, i) => { const c = charts[+art.dataset.c], k = c.s[i]; art.querySelector(".val").innerHTML = unitSay(k.p.value, c.unit); art.querySelector(".per").firstChild.textContent = nice(k.period); art.querySelectorAll(".on").forEach((b) => b.classList.remove("on")); art.querySelector(`[data-i="${i}"]`).classList.add("on"); return k; };
+  box.addEventListener("pointerover", (e) => {
+    const b = e.target.closest(".ch [data-i]"); if (b && e.pointerType === "mouse" && !b.closest(".ch").classList.contains("open")) point(b.closest(".ch"), +b.dataset.i);
+    const r = e.target.closest(".ring [data-i]"); if (r) slice(r);
   });
-  load();
-  let view = "numbers";
-  root.querySelector(".views").addEventListener("click", (e) => {
-    const to = e.target.closest("button")?.dataset.v;
-    if (!to || to === view) return;
-    const from = view; view = to;
-    root.querySelectorAll(".views button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === to)));
-    panels[from].classList.add("leaving");
-    setTimeout(() => {
-      panels[from].hidden = true; panels[from].classList.remove("leaving");
-      panels[to].hidden = false; panels[to].classList.add("arriving"); if (to === "numbers") latest(panels[to]);
-      requestAnimationFrame(() => requestAnimationFrame(() => panels[to].classList.remove("arriving")));
-    }, calm ? 0 : 220);
+  box.addEventListener("pointerout", (e) => { const art = e.target.closest(".ch"); if (art && !art.contains(e.relatedTarget) && !art.classList.contains("open")) point(art, charts[+art.dataset.c].s.length - 1); });
+  const slice = (r) => { const art = r.closest(".ring"), i = r.dataset.i; art.querySelectorAll("li").forEach((li) => li.classList.toggle("on", li.dataset.i === i)); art.querySelectorAll(".arc").forEach((a) => a.classList.toggle("up", a.dataset.i === i)); art.querySelector(".disc p").textContent = art.querySelector(`li[data-i="${i}"] b`).textContent; };
+  box.addEventListener("click", (e) => {
+    const r = e.target.closest(".ring [data-i]"); if (r) return slice(r);
+    const riv = e.target.closest(".riv tr[data-t]"); if (riv && !riv.classList.contains("on")) return go(`/${encodeURIComponent(riv.dataset.t)}`);
+    const b = e.target.closest(".ch [data-i]"); if (!b) return;
+    const art = b.closest(".ch"), i = +b.dataset.i, k = point(art, i); if (!k.p.url) return;
+    const same = art.classList.contains("open") && art.dataset.open === String(i);
+    box.querySelectorAll(".ch.open").forEach((o) => { if (o !== art || same) o.classList.remove("open"); });
+    if (same) return;
+    art.dataset.open = i;
+    const table = /\d.*\s\d.*\s\d/.test(k.p.quote || "") && !/[a-z]{3,} [a-z]{2,} [a-z]{2,}/.test(k.p.quote); // a row lifted from a table says less than its page does
+    art.querySelector(".in-proof").innerHTML = `${k.p.quote && !table ? `<blockquote>${esc(k.p.quote)}</blockquote>` : ""}<p class="by"><a href="${esc(k.p.url)}" target="_blank" rel="noopener">${esc(k.p.label)}</a></p>`;
+    art.classList.add("open");
   });
-  document.getElementById("read")?.addEventListener("click", () => swap(() => wait(hit)));
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("seen"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+  box.querySelectorAll(".ch, .ring, .key, .wide").forEach((x) => io.observe(x));
 }
 
-/* result */
-function result() {
-  const d = page;
-  document.title = d.due ? `${d.company}: ${d.counts.kept} of ${d.due} kept` : `${d.company}: ${d.counts.pending} pending`;
+/* numbers: one statement at a time, one line of it drawn */
+const SHORT = { quarters: "Quarters", "profit-loss": "Years", "balance-sheet": "Balance sheet", "cash-flow": "Cash flow", ratios: "Ratios", shareholding: "Owners" };
+const MAIN = {
+  quarters: ["Sales", "Revenue", "Operating Profit", "OPM %", "Net Profit", "EPS in Rs", "Gross NPA %", "Net NPA %"],
+  "profit-loss": ["Sales", "Revenue", "Operating Profit", "OPM %", "Net Profit", "EPS in Rs", "Dividend Payout %"],
+  "balance-sheet": ["Equity Capital", "Reserves", "Borrowings", "Borrowing", "Deposits", "Fixed Assets", "Investments", "Total Assets"],
+  "cash-flow": ["Cash from Operating Activity", "Cash from Investing Activity", "Cash from Financing Activity", "Free Cash Flow"],
+  ratios: ["Debtor Days", "Inventory Days", "Working Capital Days", "ROCE %", "ROE %"],
+  shareholding: ["Promoters", "FIIs", "DIIs", "Public"],
+};
+const PLAIN = { "OPM %": "Operating margin", "EPS in Rs": "Profit per share, ₹", "Dividend Payout %": "Paid as dividend", "ROCE %": "Return on capital", "ROE %": "Return on equity", FIIs: "Foreign funds", DIIs: "Indian funds", "Gross NPA %": "Gross bad loans", "Net NPA %": "Net bad loans", "Cash from Operating Activity": "From operations", "Cash from Investing Activity": "From investing", "Cash from Financing Activity": "From financing", "Free Cash Flow": "Free cash flow", "Fixed Assets": "Fixed assets", "Total Assets": "Total assets", "Equity Capital": "Share capital", "Operating Profit": "Operating profit", "Net Profit": "Net profit", "Debtor Days": "Days to collect", "Inventory Days": "Days of stock", "Working Capital Days": "Working capital days", "Financing Profit": "Financing profit" };
+const lakhs = (v) => (/^-?[\d,]{5,}$/.test(v) ? Number(v.replace(/,/g, "")).toLocaleString("en-IN") : v); // 1,22,189, not 122,189
+function numbersView(box, f0) {
+  const f = { ...f0, tables: Object.fromEntries(Object.entries(f0.tables).map(([k, t]) => [k, { ...t, periods: t.periods.map((p) => (p === "TTM" ? "12 months" : p)), rows: t.rows.map((r) => ({ ...r, values: r.values.map(lakhs) })) }])) };
+  const ids = Object.keys(SHORT).filter((id) => f.tables[id]);
+  let id = ids[0], pick = 0, all = false;
+  const rowsOf = () => { const rows = f.tables[id].rows.map((r) => ({ ...r, name: plain(r.name) })); const main = rows.filter((r) => MAIN[id].includes(r.name)); return all || !main.length ? rows : main; };
+  const sayOf = (r, v) => {
+    if (!v) return "";
+    if (/%/.test(r.name) || /%$/.test(v)) return v.replace(/%?$/, "%");
+    if (/^EPS/.test(r.name)) return `₹${v}`;
+    if (/Days|CFO|Shareholders/.test(r.name) || id === "ratios" || id === "shareholding") return v;
+    return `${v.startsWith("-") ? "-₹" + v.slice(1) : "₹" + v} crore`;
+  };
+  const draw = (first) => {
+    const t = f.tables[id], rows = rowsOf(), n = innerWidth < 640 ? 4 : 8, from = Math.max(t.periods.length - n, 0);
+    pick = Math.min(pick, rows.length - 1);
+    const r = rows[pick], periods = t.periods.slice(from);
+    const pts = periods.map((p, i) => ({ label: p, v: num(r.values[from + i]), say: sayOf(r, r.values[from + i]) }));
+    let on = pts.length - 1; while (on > 0 && pts[on].v === null) on--;
+    const more = f.tables[id].rows.length > rows.length || all;
+    box.querySelector(".stmt").innerHTML = `<div class="drawn"><div class="what"><h3>${esc(PLAIN[r.name] || r.name)}</h3><p class="big">${figure(pts[on].say)}</p><p class="when">${esc(pts[on].label)}</p></div>${columns(pts, on)}</div>
+      <table class="st-t"><thead><tr><th></th>${periods.map((p) => `<th>${esc(innerWidth < 640 ? p.replace(/ 20(\d\d)/, " $1").replace("12 months", "12 mo") : p)}</th>`).join("")}</tr></thead><tbody>${rows.map((x, i) => `<tr data-r="${i}"${i === pick ? ' class="on"' : ""}><th><button type="button">${esc(PLAIN[x.name] || x.name)}</button></th>${x.values.slice(from).map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+      ${more ? `<button type="button" class="every">${all ? "Fewer lines" : "Every line"}</button>` : ""}`;
+    box.querySelector(".stmt").classList.toggle("still", !first);
+  };
+  box.innerHTML = `<div class="which">${ids.map((x) => `<button type="button" data-id="${x}" aria-pressed="${x === id}">${SHORT[x]}</button>`).join("")}</div><div class="stmt"></div><p class="by"><a href="${esc(f.source)}" target="_blank" rel="noopener">${f.basis === "consolidated" ? "Consolidated" : "Standalone"}, ₹ crore</a></p>`;
+  draw(true);
+  box.addEventListener("click", (e) => {
+    const w = e.target.closest(".which button"), tr = e.target.closest("tr[data-r]"), col = e.target.closest("button.col");
+    if (w && w.dataset.id !== id) {
+      id = w.dataset.id; pick = 0; all = false;
+      box.querySelectorAll(".which button").forEach((b) => b.setAttribute("aria-pressed", String(b === w)));
+      const s = box.querySelector(".stmt"); s.classList.add("gone-soft");
+      setTimeout(() => { draw(true); requestAnimationFrame(() => s.classList.remove("gone-soft")); }, calm ? 0 : 200);
+    } else if (tr) { pick = +tr.dataset.r; draw(false); box.querySelector(`tr[data-r="${pick}"] button`)?.focus({ preventScroll: true }); }
+    else if (e.target.closest(".every")) { const name = rowsOf()[pick].name; all = !all; pick = Math.max(rowsOf().findIndex((r) => r.name === name), 0); draw(false); }
+    else if (col) {
+      box.querySelectorAll(".col.on").forEach((c) => c.classList.remove("on")); col.classList.add("on");
+      const [label, say] = col.getAttribute("aria-label").split(": ");
+      box.querySelector(".big").innerHTML = figure(say); box.querySelector(".when").textContent = label;
+    }
+  });
+}
+
+/* promises: the score, then the line */
+function promisesHtml(d) {
   const callsAfter = (iso) => d.callDates.filter((x) => x > iso).length;
-  const src = (e) => `<p class="by">${esc([e.speaker, e.role].filter(Boolean).join(", "))}<br><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.quarter)} call, ${day(e.date)}</a></p>`;
   const proof = (e) => e.table
     ? `<div class="ev num"><p class="fig">${esc(e.value)}</p><p class="by">${esc(plain(e.row))}, ${esc(e.period)}<br><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.table)}</a></p></div>`
-    : `<div class="ev"><blockquote>${esc(e.quote)}</blockquote>${src(e)}</div>`;
-
+    : `<div class="ev"><blockquote>${esc(e.quote)}</blockquote>${source(e)}</div>`;
   const did = (p) => {
     if (p.status === "pending") return `<p class="fact">${p.deadline ? `Due ${esc(p.deadline)}` : "Not due yet"}</p>`;
     if (p.status === "dropped") { const n = callsAfter(p.said.date); return `<p class="fact">Not mentioned in ${n} later call${n === 1 ? "" : "s"}</p>`; }
     return `<p class="fact">${esc(p.outcome)}</p>` + p.did.map(proof).join("");
   };
-
-  // what has been settled comes first, what is still open after it; each newest first
   const settled = d.promises.filter((p) => p.status !== "pending"), open = d.promises.filter((p) => p.status === "pending");
   let last = "";
   const rows = [...settled, ...open].map((p, i, all) => {
     const turn = i > 0 && i === settled.length, end = i === all.length - 1 || i === settled.length - 1;
-    const m = month(p.said.date);
-    const label = m === last && !turn ? "" : m; last = m;
+    const m = month(p.said.date), label = m === last && !turn ? "" : m; last = m;
     return `<li class="p ${p.status}${turn ? " turn" : ""}${end ? " last" : ""}" data-s="${p.status}"><div>
       <button class="row" type="button" aria-expanded="false"><time>${label}</time><span class="dot"></span><span class="claim">${esc(p.claim)}</span><span class="st">${WORD[p.status]}</span></button>
-      <div class="more"><div><div class="pair">
-        <div class="said"><h3>Said</h3><blockquote class="fact">${esc(p.said.quote)}</blockquote>${src(p.said)}</div>
-        <div class="did"><h3>Did</h3>${did(p)}</div>
-      </div></div></div>
+      <div class="more"><div><div class="pair"><div class="said"><h3>Said</h3><blockquote class="fact">${esc(p.said.quote)}</blockquote>${source(p.said)}</div><div class="did"><h3>Did</h3>${did(p)}</div></div></div></div>
     </div></li>`;
   }).join("");
-
-  const numbers = d.numbers ? numbersHtml(d.numbers, true) : "";
-
   const live = ORDER.filter((s) => d.counts[s]);
-  app.innerHTML = `<section class="result">
-    <p class="co"><span class="tk">${esc(d.ticker)}</span>${esc(d.company)}</p>
-    <p class="span">${d.callCount} earnings calls, ${month(d.callDates[0])} to ${month(d.callDates.at(-1))}</p>
-    <h1 class="score${String(d.counts.kept).length + String(d.due).length > 3 ? " long" : ""}"><span id="n">0</span>${d.due ? `<span class="of"> of </span>${d.due}<span class="word"> kept</span>` : `<span class="word"> pending</span>`}</h1>
+  return `<h2 class="score"><span class="n">${d.due ? d.counts.kept : d.counts.pending}</span>${d.due ? `<span class="of"> of </span>${d.due}<span class="word"> kept</span>` : `<span class="word"> pending</span>`}</h2>
     <div class="meter">${live.map((s, i) => `<i class="${s}" style="--n:${d.counts[s]};--i:${i}"></i>`).join("")}</div>
-    <div class="under">
-      <div class="tally">${live.map((s) => `<button type="button" data-f="${s}" aria-pressed="false"><b>${d.counts[s]}</b>${s}</button>`).join("")}</div>
-      ${d.numbers ? `<div class="views" role="tablist"><button type="button" role="tab" data-v="line" aria-selected="true">Promises</button><button type="button" role="tab" data-v="numbers" aria-selected="false">Numbers</button></div>` : ""}
-    </div>
-    <ol class="line" id="line">${rows}</ol>
-    ${numbers}
-  </section>`;
-  shareBtn.hidden = false;
-  scrollTo(0, 0);
-
-  const root = app.firstElementChild;
-  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("in")));
-  countUp(document.getElementById("n"), d.due ? d.counts.kept : d.counts.pending); // nothing due yet: the headline is what is still open
-
-  // rows arrive as they come into view, a few at a time
-  const line = root.querySelector(".line");
-  let batch = 0, timer = 0;
+    <div class="tally">${live.map((s) => `<button type="button" data-f="${s}" aria-pressed="false"><b>${d.counts[s]}</b>${s}</button>`).join("")}</div>
+    <ol class="line">${rows}</ol>`;
+}
+function bindPromises(box, d) {
+  const line = box.querySelector(".line");
+  let batch = 0, timer = 0, started = false;
   const seen = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) {
-      e.target.querySelector(".row").style.setProperty("--d", `${batch++ * 55}ms`);
-      e.target.classList.add("seen");
-      seen.unobserve(e.target);
-    }
+    for (const e of entries) if (e.isIntersecting) { e.target.querySelector(".row").style.setProperty("--d", `${batch++ * 55}ms`); e.target.classList.add("seen"); seen.unobserve(e.target); }
     clearTimeout(timer); timer = setTimeout(() => { batch = 0; }, 120);
   }, { rootMargin: "0px 0px -6% 0px" });
-  setTimeout(() => line.querySelectorAll(".p").forEach((li) => seen.observe(li)), calm ? 0 : 700);
-
   line.addEventListener("click", (e) => {
-    const row = e.target.closest(".row");
-    if (!row) return;
-    const li = row.closest(".p");
-    const was = li.classList.contains("open");
+    const row = e.target.closest(".row"); if (!row) return;
+    const li = row.closest(".p"), was = li.classList.contains("open");
     line.querySelectorAll(".p.open").forEach((x) => { x.classList.remove("open"); x.querySelector(".row").setAttribute("aria-expanded", "false"); });
     if (!was) { li.classList.add("open"); row.setAttribute("aria-expanded", "true"); row.style.setProperty("--d", "0ms"); }
     line.classList.toggle("has-open", !was);
   });
-
-  // promises or numbers: one leaves, then the other arrives
-  const panels = { line, numbers: root.querySelector(".numbers") };
-  let view = "line";
-  const turn = (to) => {
-    if (to === view || !panels[to]) return;
-    const from = view; view = to;
-    root.querySelectorAll(".views button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.v === to)));
-    panels[from].classList.add("leaving");
-    setTimeout(() => {
-      panels[from].hidden = true; panels[from].classList.remove("leaving");
-      panels[to].hidden = false; panels[to].classList.add("arriving"); if (to === "numbers") latest(panels[to]);
-      requestAnimationFrame(() => requestAnimationFrame(() => panels[to].classList.remove("arriving")));
-    }, calm ? 0 : 220);
-  };
-  root.querySelector(".views")?.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) turn(b.dataset.v); });
-
-  root.querySelector(".tally").addEventListener("click", (e) => {
-    const b = e.target.closest("button");
-    if (!b) return;
-    turn("line");
+  box.querySelector(".tally").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
     const f = b.getAttribute("aria-pressed") === "true" ? "" : b.dataset.f;
-    root.querySelectorAll(".tally button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.f === f)));
+    box.querySelectorAll(".tally button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.f === f)));
     const kept = [...line.querySelectorAll(".p")].filter((li) => {
       const gone = Boolean(f) && li.dataset.s !== f;
-      li.classList.toggle("gone", gone);
-      li.classList.remove("last");
+      li.classList.toggle("gone", gone); li.classList.remove("last");
       if (gone) li.classList.remove("open"); else li.classList.add("seen");
       return !gone;
     });
     kept.at(-1)?.classList.add("last");
-    if (!f) line.querySelector(".turn")?.previousElementSibling.classList.add("last");
+    if (!f) line.querySelector(".turn")?.previousElementSibling?.classList.add("last");
     line.classList.toggle("only", Boolean(f));
     line.classList.toggle("has-open", Boolean(line.querySelector(".p.open")));
+  });
+  return () => { if (started) return; started = true; countUp(box.querySelector(".n"), d.due ? d.counts.kept : d.counts.pending); line.querySelectorAll(".p").forEach((li) => seen.observe(li)); };
+}
+
+function company(hit, c, quiet) {
+  const [ticker, name] = hit;
+  const d = c.promises, v = c.view, f = c.numbers;
+  page = d; charts.length = 0;
+  if (v) v.ticker = ticker;
+  document.title = `${name}: Vaada`;
+  const views = [v && ["overview", "Overview"], f && ["numbers", "Numbers"], (d || !PUBLIC) && ["promises", "Promises"]].filter(Boolean);
+  app.innerHTML = `<section class="result co2">
+    <p class="tk2">${esc(ticker)}</p>
+    <h1 class="name">${esc(name.replace(/ (Limited|Ltd\.?)$/i, ""))}</h1>
+    ${v ? `<p class="about">${esc(v.about)}</p><div class="quote"><span class="now"></span><span class="chg"></span><span class="since"></span></div>` : ""}
+    ${views.length > 1 ? `<div class="views" role="tablist">${views.map(([x, w], i) => `<button type="button" role="tab" data-v="${x}" aria-selected="${!i}">${w}</button>`).join("")}</div>` : ""}
+    ${views.map(([x], i) => `<div class="panel" data-p="${x}"${i ? " hidden" : ""}></div>`).join("") || `<p class="about">Nothing on record</p>`}
+  </section>`;
+  shareBtn.hidden = !d;
+  if (!quiet) scrollTo(0, 0);
+  const root = app.firstElementChild, box = (v) => root.querySelector(`[data-p="${v}"]`), arrive = {};
+  if (v) { box("overview").innerHTML = overviewHtml(v); priceLine(box("overview"), v, root.querySelector(".quote")); bindOverview(box("overview")); }
+  if (d) { box("promises").innerHTML = promisesHtml(d); arrive.promises = bindPromises(box("promises"), d); }
+  else if (!PUBLIC) { box("promises").innerHTML = `<h2 class="step">Calls not read yet</h2><button type="button" class="go">Connect Claude</button>`; box("promises").querySelector(".go").addEventListener("click", () => swap(() => wait(hit))); }
+  if (f) numbersView(box("numbers"), f);
+  root.addEventListener("click", () => root.classList.add("used"), { once: true });
+  let view = views[0]?.[0];
+  const enter = (v) => { const el = box(v); requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add("here"); arrive[v]?.(); })); };
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("in")));
+  if (view) setTimeout(() => enter(view), calm || quiet ? 0 : 420);
+  root.querySelector(".views")?.addEventListener("click", (e) => {
+    const to = e.target.closest("button")?.dataset.v;
+    if (!to || to === view) return;
+    const from = box(view); view = to;
+    root.querySelectorAll(".views button").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.v === to)));
+    from.classList.remove("here");
+    setTimeout(() => { from.hidden = true; box(to).hidden = false; enter(to); }, calm ? 0 : 220);
   });
 }
 
@@ -379,7 +477,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 document.getElementById("home").addEventListener("click", (e) => { e.preventDefault(); go("/"); });
 addEventListener("popstate", route);
 const [all, index] = await Promise.all([getJson(`${BASE}/data/tickers.json`), getJson(`${BASE}/data/index.json`)]);
-built = new Set(index.map((c) => c.ticker));
+built = new Map(index.map((c) => [c.ticker, c]));
 // a company read before it was listed here still needs a row
 tickers = [...all, ...index.filter((c) => !all.some((t) => t[0] === c.ticker)).map((c) => [c.ticker, c.company])];
 route();
