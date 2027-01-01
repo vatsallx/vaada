@@ -12,6 +12,7 @@
 }
 * { box-sizing: border-box; }
 html { scrollbar-gutter: stable; }
+main { overflow-x: clip; } /* the wide tap area of a chart's last dot must not widen the page */
 body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; background: #fff; color: var(--ink); font: 17px/1.47 var(--font); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
 h1, h2, h3, p, ul, ol, blockquote { margin: 0; padding: 0; }
 button, input { font: inherit; color: inherit; }
