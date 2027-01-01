@@ -113,7 +113,7 @@ for (let i = mix.length - 1; i > 0; i--) if (mix.findIndex((m) => m.title === mi
 mix.forEach((m) => m.parts.sort((a, b) => /^(others?|rest of the world)$/i.test(a.name) - /^(others?|rest of the world)$/i.test(b.name) || b.value - a.value));
 // who it sells to
 const facts = [], group = /^consol/i.test(y?.basis || ""); const fact = (name, v, old) => v && facts.push({ name, value: v, before: old || null, label: `${y.fy} responsibility report${group ? "" : ", parent company only"}`, url: y.url });
-if (y) { fact("Dealers", y.now.dealers, y.before.dealers); fact("Ten largest dealers, share of dealer sales", y.now.topDealers && `${y.now.topDealers}%`, y.before.topDealers && `${y.before.topDealers}%`); fact("Sold through dealers", y.now.viaDealers && `${y.now.viaDealers}%`, y.before.viaDealers && `${y.before.viaDealers}%`); fact("Exports, share of sales", y.exports && `${y.exports}%`); if (y.countries > 1) fact("Countries served", y.countries); }
+if (y && y.now.dealers >= 20) { fact("Dealers", y.now.dealers, y.before.dealers); fact("Ten largest dealers, share of dealer sales", y.now.topDealers && `${y.now.topDealers}%`, y.before.topDealers && `${y.before.topDealers}%`); fact("Sold through dealers", y.now.viaDealers && `${y.now.viaDealers}%`, y.before.viaDealers && `${y.before.viaDealers}%`); fact("Exports, share of sales", y.exports && `${y.exports}%`); if (y.countries > 1) fact("Countries served", y.countries); }
 
 // ratios, all from the last close and the company's own statements
 const T = (f, k, n, from = -1) => { const tb = f?.tables[k], r = tb?.rows.find((x) => n.test(x.name)); return r ? num(r.values.at(from)) : null; };

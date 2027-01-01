@@ -346,6 +346,7 @@ main { max-width: 920px; }
 .pline.drawn-in .dot { opacity: 1; transition-delay: 0.8s; } .pline:hover .dot { transition-delay: 0s; }
 .pline .hair { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--hair); pointer-events: none; }
 .pline .hair[hidden] { display: none; }
+.spans[hidden] { display: none; }
 .spans { display: flex; gap: 22px; margin-top: 18px; font-size: 15px; }
 .spans button { color: var(--grey); transition: color 0.25s var(--ease); }
 .spans button:hover, .spans button[aria-pressed="true"] { color: var(--ink); } .spans button[aria-pressed="true"] { font-weight: 600; }
