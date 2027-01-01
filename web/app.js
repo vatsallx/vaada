@@ -455,15 +455,24 @@ function peopleHtml(t, company) {
     bit("Family here", (p.family || []).map((x) => ({ of: x, html: `${esc(x.who)} <i>${esc(x.relation)}</i>` }))),
     bit("Also on the board of", (p.boards || []).map((x) => ({ of: x, html: esc(x.company) })))].join("") + all(p.before || [], p.studied, p.pay, p.family || [], p.boards || [], p));
   const part = (title, html) => (html ? `<section class="part"><h2>${title}</h2>${html}</section>` : ""), ul = (xs) => (xs.length ? `<ul class="whos">${xs.join("")}</ul>` : "");
+  const money = (n) => (n >= 1 ? `₹${inr(n >= 100 ? Math.round(n) : n)}<small> crore</small>` : `₹${inr(Math.round(n * 100))}<small> lakh</small>`), side = (x) => `${x.crore ? `<b>${x.show ? esc(x.show) : money(x.crore)}</b>` : ""}${when(x.when || x.statusDate || x.started)}`;
+  const signs = (t.signs || []).map((x) => `<li class="who sign"><button type="button" class="wrow" data-to="${esc(x.to)}"><span class="w1">${esc(x.say)}</span><span class="w3">${side(x)}</span></button></li>`);
+  const sh = t.shares || {}, none = (n) => (n ? money(n) : "None"), deals = [sh.pledged !== undefined && ["Founders\u2019 shares pledged", sh.pledged ? `${inr(sh.pledged)}<small>%</small>` : "None"], sh.bought !== null && sh.bought !== undefined && ["Insiders bought, 1 year", none(sh.bought)], sh.sold !== null && sh.sold !== undefined && ["Insiders sold, 1 year", none(sh.sold)]].filter(Boolean);
   const VERB = { joined: "Joined as", left: "Left as", moved: "Became" }, first = (s) => s.toLowerCase().split(" ")[0];
-  return part("Who runs it", ul(run.map(person))) + part("Who watches over it", ul(watch.map(person)))
+  return part("Warning signs", ul(signs)) + part("Who runs it", ul(run.map(person))) + part("Who watches over it", ul(watch.map(person)))
     + part("Who came and went", ul(t.changes.map((x) => row(esc(x.name), `${VERB[x.what] || ""} ${esc(x.role)}`, when(x.date), `<div>${x.why ? `<p>${esc(x.why)}</p>` : `<blockquote>${esc(x.quote)}</blockquote>`}${by(x)}</div>`))))
-    + part("Cases and penalties", ul(t.cases.map((x) => row(esc(x.what.replace(/\.$/, "")), esc(x.status.replace(/\.$/, "")), when(x.statusDate || x.started), `${x.story ? `<div class="wide1"><p>${esc(x.story)}</p></div>` : ""}${/^company$/i.test(x.about) || first(x.about) === first(company) && !/,|;| and /.test(x.about) ? "" : bit("About", [{ of: x, html: esc(x.about) }])}<div><h3>Heard by</h3><p>${esc(x.by)}</p></div>${x.amount ? `<div><h3>Amount</h3><p>${esc(x.amount)}</p></div>` : ""}${all(x, x.also || [], x.named)}`))))
-    + part("Auditor", t.auditor ? ul([row(esc(t.auditor.name), { clean: "Clean opinion", qualified: "Qualified opinion", emphasis: "Clean opinion, with a point to note" }[t.auditor.opinion] || "", t.auditor.since ? `Since ${esc(t.auditor.since)}` : "", `<div>${t.auditor.note && t.auditor.opinion !== "clean" ? `<p>${esc(t.auditor.note)}</p>` : ""}${by(t.auditor)}</div>`)]) : "");
+    + part("Their shares", deals.length ? `<dl class="key">${deals.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>` : "")
+    + part("Cases and penalties", ul(t.cases.map((x) => (x.red ? (h) => h.replace('class="who"', 'class="who red"') : (h) => h)(row(esc(x.what.replace(/\.$/, "")), esc(x.status.replace(/\.$/, "")), side(x), `${x.story ? `<div class="wide1"><p>${esc(x.story)}</p></div>` : ""}${/^company$/i.test(x.about) || first(x.about) === first(company) && !/,|;| and /.test(x.about) ? "" : bit("About", [{ of: x, html: esc(x.about) }])}<div><h3>Heard by</h3><p>${esc(x.by)}</p></div>${x.amount ? `<div><h3>Amount</h3><p>${esc(x.amount)}</p></div>` : ""}${all(x, x.also || [], x.named)}`)))))
+    + part("Auditor", t.auditor ? ul([row(esc(t.auditor.name), { clean: "Clean opinion", qualified: "Qualified opinion", emphasis: "Clean opinion, with a point to note" }[t.auditor.opinion] || "", t.auditor.since ? `Since ${esc(t.auditor.since)}` : "", `<div>${t.auditor.note && t.auditor.opinion !== "clean" ? `<p>${esc(t.auditor.note)}</p>` : ""}${by(t.auditor)}</div>`).replace('class="who"', t.auditor.opinion === "clean" ? 'class="who"' : 'class="who red"')]) : "");
 }
 function bindPeople(box) {
   box.addEventListener("click", (e) => {
     const b = e.target.closest(".wrow"); if (!b) return;
+    if (b.dataset.to) { // a warning sign leads to the full account further down
+      const [what, n] = b.dataset.to.split(":"), part = [...box.querySelectorAll(".part")].find((p) => p.firstElementChild.textContent === { case: "Cases and penalties", change: "Who came and went", auditor: "Auditor", shares: "Their shares" }[what]), li = part?.querySelectorAll(".who")[n || 0];
+      if (li && !li.classList.contains("open")) li.firstElementChild.click();
+      return (li || part)?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    }
     const li = b.parentElement, was = li.classList.contains("open");
     box.querySelectorAll(".who.open").forEach((x) => { x.classList.remove("open"); x.firstElementChild.setAttribute("aria-expanded", "false"); });
     if (!was) { li.classList.add("open"); b.setAttribute("aria-expanded", "true"); }

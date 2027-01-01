@@ -30,6 +30,28 @@ for (const T of list) {
   const report = JSON.parse(text(`${D}reports.json`)).data.find((r) => r.toYr === "2026")?.fileName;
   const link = (s) => (s.startsWith("AR26") ? report : s), name = (s) => (s.startsWith("AR26") ? "Annual report 2026" : /sci\.gov\.in/.test(s) ? "Supreme Court of India" : /sebi\.gov\.in/.test(s) ? "SEBI order" : /prospectus/i.test(s) ? "Prospectus" : /nse(archives|india)|bseindia/.test(s) ? "Exchange filing" : new URL(s).hostname.replace(/^www\./, ""));
   const cite = (x) => x && Object.fromEntries(Object.entries(x).filter(([k]) => k !== "src").map(([k, y]) => [k, Array.isArray(y) ? y.map((z) => (z && typeof z === "object" ? cite(z) : z)) : y && typeof y === "object" ? cite(y) : y]).concat(x.src ? [["url", link(x.src)], ["label", name(x.src)]] : []));
-  writeFileSync(new URL(`${D}public.json`, ROOT), JSON.stringify({ people: d.people.map(cite), changes: d.changes.map(cite), cases: d.cases.map(cite), auditor: cite(d.auditor) }));
+  // stage, amount and seriousness of each case: in the file itself, or in marks.json for the first five, read before the fields existed
+  const marks = existsSync(new URL(`${D}marks.json`, ROOT)) ? JSON.parse(text(`${D}marks.json`)) : {};
+  const cases = d.cases.map((c) => ({ ...cite(c), ...(c.stage ? {} : marks[c.what]) }));
+  if (cases.some((c) => !c.stage)) { console.log(`${T} NOT built: a case without a stage`); continue; }
+  const changes = d.changes.map(cite), auditor = cite(d.auditor), view = JSON.parse(text(`next/view/${T}.json`));
+  const year = view.quarters.slice(-4).reduce((s, q) => s + (q.profit || 0), 0), now = Date.now(), months = (iso) => (now - new Date(iso)) / 2.63e9;
+  // warning signs, by rule and never by opinion
+  const TOP = /^(part-time |non-executive |executive |interim )*chair|chief executive|\bCEO\b|managing director|chief financial/i, signs = [];
+  const minor = /deputy|joint|vice/i, gone = changes.filter((c) => c.what === "left" && TOP.test(c.role) && !minor.test(c.role) && !/interim/i.test(c.role) && months(c.date) < 12);
+  if (auditor?.opinion === "qualified") signs.push({ say: "Auditor qualified the accounts", to: "auditor" });
+  if (auditor?.opinion === "emphasis") signs.push({ say: "Auditor drew attention to a point in the accounts", to: "auditor" });
+  for (const c of changes) if (c.what === "left" && /^resign/i.test(c.why || "") && months(c.date) < 24 && (TOP.test(c.role) && !minor.test(c.role) || /auditor/i.test(c.role))) signs.push({ say: `${c.name} resigned as ${c.role.replace(/ and .*/, "").replace(/^part-time /i, "").toLowerCase().replace("ceo", "CEO")}`, when: c.date, to: `change:${changes.indexOf(c)}` });
+  if (new Set(gone.map((c) => (/chair/i.test(c.role) ? "chair" : /financial/i.test(c.role) ? "money" : "chief"))).size > 1) signs.push({ say: new Set(gone.map((c) => c.role)).size > 2 ? "All three top jobs changed hands within a year" : "Two of the three top jobs changed hands within a year", to: `change:${changes.indexOf(gone[0])}` });
+  cases.forEach((c, i) => { c.red = (c.serious && c.stage === "open") || (c.crore >= Math.max(0, year) * 0.05 && c.crore >= 10 && (c.stage === "open" || (c.stage === "paid" && months(c.statusDate) < 24))) || undefined; if (c.red) signs.push({ say: c.what.replace(/\.$/, ""), crore: c.crore || undefined, show: c.show, when: c.statusDate, to: `case:${i}` }); });
+  const order = cases.map((c, i) => [c, i]).sort(([a], [b]) => (b.red ? 1 : 0) - (a.red ? 1 : 0) || (b.stage === "open") - (a.stage === "open") || String(b.statusDate).localeCompare(String(a.statusDate)));
+  signs.forEach((s) => { if (s.to.startsWith("case:")) s.to = `case:${order.findIndex(([, i]) => i === +s.to.slice(5))}`; });
+  // shares: what founders have pledged, and what insiders bought and sold in the market in a year
+  const load = (f) => { try { return JSON.parse(text(`${D}${f}`)).data || []; } catch { return null; } }, pl = (load("pledge.json") || [])[0], owned = pl && +pl.percPromoterHolding > 0;
+  const deals = load("trades12.json")?.filter((x) => /promoter|director|key manag/i.test(x.personCategory) && /^Market (Purchase|Sale)$/.test(x.acqMode)), sum = (m) => deals && +(deals.filter((x) => x.acqMode === m).reduce((s, x) => s + +x.secVal, 0) / 1e7).toFixed(2);
+  const shares = { pledged: owned ? +pl.percPromoterShares : undefined, at: pl?.shp, bought: sum("Market Purchase"), sold: sum("Market Sale") };
+  if (shares.pledged >= 10) signs.push({ say: `Founders have pledged ${shares.pledged}% of their shares`, to: "shares" });
+  writeFileSync(new URL(`${D}public.json`, ROOT), JSON.stringify({ signs, people: d.people.map(cite), changes, cases: order.map(([c]) => c), auditor, shares }));
+  console.log(`   yearly profit ${Math.round(year)}; signs: ${signs.map((s) => s.say + (s.crore ? ` [${s.crore}]` : "")).join(" | ") || "none"}; ${JSON.stringify(shares)}`);
   console.log(`${T} built`);
 }

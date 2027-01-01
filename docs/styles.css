@@ -450,3 +450,10 @@ main { max-width: 920px; }
 @media (prefers-reduced-motion: reduce) { .wrow, .who .inner { transition: none; } }
 .inner .from { grid-column: 1 / -1; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; } .inner .wide1 { grid-column: 1 / -1; max-width: 640px; }
 @media (max-width: 480px) { .co2 .views { display: flex; } .co2 .views button { flex: 1 1 auto; padding: 6px 8px; font-size: 14px; } }
+/* amounts at the edge of the row, and what deserves a second look in red */
+.w3 { text-align: right; } .w3 b { display: block; margin-bottom: 2px; font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -0.022em; color: var(--ink); } .w3 b small { font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.w3:has(b) { grid-row: 1 / span 2; }
+.red .w3 b, .sign .w3 b { color: var(--red); }
+.sign .w1, .red .w1 { position: relative; padding-left: 22px; } .red .w2 { padding-left: 22px; }
+.sign .w1::before, .red .w1::before { content: ""; position: absolute; left: 0; top: 0.42em; width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+@media (max-width: 640px) { .w3 b { font-size: 18px; } .w3 b small { font-size: 12px; } .sign .w1, .red .w1, .red .w2 { padding-left: 17px; } .sign .w1::before, .red .w1::before { width: 8px; height: 8px; } }
