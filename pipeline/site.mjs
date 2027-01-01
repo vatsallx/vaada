@@ -27,16 +27,20 @@ const put = (f, d) => writeFileSync(new URL(`data/${f}.json`, OUT), JSON.stringi
 const VIEW = new URL("../data/next/view/", import.meta.url); // the overview of a company (pipeline/company/build.mjs)
 const LIST = new URL("../data/next/ready.json", import.meta.url), READY = new Set(existsSync(LIST) ? JSON.parse(readFileSync(LIST, "utf8")) : []); // only companies whose every chart has been checked
 const index = json("index").map((c) => ({ ...c, view: (READY.has(c.ticker) && existsSync(new URL(`${encodeURIComponent(c.ticker)}.json`, VIEW))) || undefined }));
+// a company whose overview is ready before its calls have been read for promises
+const done = new Set(index.map((c) => c.ticker)), only = new Set();
+for (const [ticker, company] of json("tickers")) if (READY.has(ticker) && !done.has(ticker) && existsSync(new URL(`${encodeURIComponent(ticker)}.json`, VIEW))) { index.push({ ticker, company, view: true }); only.add(ticker); }
+const company = (t) => (only.has(t) ? { ticker: t, company: index.find((c) => c.ticker === t).company } : json(t));
 // a new version of the script or styles gets a new address, so nobody sees a stale mix
 const stamp = (f) => `${f}?v=${createHash("sha1").update(readFileSync(new URL(f, WEB))).digest("hex").slice(0, 8)}`;
 const hash = createHash("sha1"); hash.update(JSON.stringify([index, json("tickers"), [...numbers]]));
-for (const { ticker, view } of index) { hash.update(JSON.stringify(json(ticker))); if (view) hash.update(readFileSync(new URL(`${encodeURIComponent(ticker)}.json`, VIEW))); }
+for (const { ticker, view } of index) { hash.update(JSON.stringify(company(ticker))); if (view) hash.update(readFileSync(new URL(`${encodeURIComponent(ticker)}.json`, VIEW))); }
 const V = hash.digest("hex").slice(0, 8);
 const shell = readFileSync(new URL("index.html", WEB), "utf8").replace('"app.js"', `"${stamp("app.js")}"`).replace('"styles.css"', `"${stamp("styles.css")}"`).replace("<html ", `<html data-public data-live="${LIVE}" data-v="${V}" `);
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 let figures = 0;
 for (const { ticker, view } of index) {
-  const d = json(ticker);
+  const d = company(ticker);
   d.numbers = numbers.get(ticker) || undefined;
   put(ticker, d);
   const enc = encodeURIComponent(ticker);
@@ -44,7 +48,7 @@ for (const { ticker, view } of index) {
   // ask for the company's data with the page itself, not after the script has run
   const early = [`data/${enc}.json`, ...(view ? [`view/${enc}.json`] : []), "data/tickers.json", "data/index.json"].map((f) => `<link rel="preload" as="fetch" crossorigin href="${f}?v=${V}">`).join("\n");
   // GitHub answers /vaada/INFY with INFY.html, so a shared link is a real page with its own title
-  const title = esc(d.due ? `${d.company}: ${d.counts.kept} of ${d.due} kept` : `${d.company}: ${d.counts.pending} pending`);
+  const title = esc(!d.counts ? d.company : d.due ? `${d.company}: ${d.counts.kept} of ${d.due} kept` : `${d.company}: ${d.counts.pending} pending`);
   writeFileSync(new URL(`${encodeURIComponent(ticker)}.html`, OUT), shell.replace("<title>Vaada</title>", `<title>${title}</title>\n<meta property="og:title" content="${title}">\n<meta property="og:site_name" content="Vaada">\n${early}`));
 }
 put("index", index);
@@ -57,4 +61,4 @@ for (const [t, n] of numbers) {
   writeFileSync(new URL(`numbers/${encodeURIComponent(t)}.json`, OUT), JSON.stringify(n));
   figures++;
 }
-console.log(`${index.length} companies with promises, ${figures} more with numbers`);
+console.log(`${index.length} companies with a page, ${only.size} of them without promises yet, ${figures} more with numbers`);

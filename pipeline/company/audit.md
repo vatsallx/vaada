@@ -17,3 +17,10 @@ Reply with one line per company: kept, dropped, fixed.
 
 No two mixes on a page may end up with the same name, and a new name must still tell the reader how it differs from the others.
 - A division chart is built by code from the results filings and has no block. If its older quarters are on another basis, hide it: `"hide": {"Division name": "why"}` beside keep, drop and fix.
+
+## Most common faults
+- A line joined from two different things: restated figures, an acquisition or sale, standalone against consolidated, year-to-date or month against quarter, a changed definition, last year's column taken for this year's. Check where old meets new, and every jump.
+- A rounded figure ("about", "over", "~", "nearly") is not exact: remove that quarter.
+- A name or note must not repeat the other, and notes say only what the company's documents say.
+- At most 8 measures, 14 for a bank, lender or insurer: drop the weakest.
+- When the verdict is written, test it: `node pipeline/company/build.mjs T` (without "raw") and `node pipeline/company/show.mjs T`. Every quarter you added must show.

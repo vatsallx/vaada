@@ -61,7 +61,7 @@ async function open(hit) {
     if (!here()) return;
     if (!d.n) return swap(() => stuck(hit, () => open(hit)));
     const numbers = d.n.numbers || (PUBLIC ? null : (await read(`/api/numbers/${t}`, 30000)).n);
-    if (here()) swap(() => company(hit, { promises: d.n, view: v.n || null, numbers: keyed(numbers) }));
+    if (here()) swap(() => company(hit, { promises: d.n.counts ? d.n : null, view: v.n || null, numbers: keyed(numbers) }));
     return;
   }
   if (!PUBLIC) {

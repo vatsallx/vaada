@@ -10,6 +10,7 @@ for (const x of all) {
   if (!/outcome of board|financial result/i.test(x.desc) || /clarification/i.test(x.desc) || !/result/i.test(x.attchmntText || "") && !/outcome of board/i.test(x.desc) || !/\.pdf$/i.test(x.attchmntFile || "")) continue;
   const [, mon, y] = x.an_dt.slice(0, 11).split("-"), m = M.indexOf(mon), q = [3, 3, 3, 4, 4, 4, 1, 1, 1, 2, 2, 2][m], fy = (m >= 6 ? +y + 1 : +y) % 100, id = `FQ${q}FY${fy}`;
   if (seen.has(id)) continue;
+  if (Date.now() - Date.UTC(+y, m, 1) > 1096 * 864e5) break; // a company whose filings are scanned would otherwise send us years back
   if (!existsSync(at(`${id}.pdf`))) { try { curl(["-o", at(`${id}.pdf`), x.attchmntFile]); } catch { continue; } }
   try { execFileSync("pdftotext", ["-layout", "-l", "100", at(`${id}.pdf`), at(`${id}.txt`)], { stdio: "ignore" }); } catch { continue; }
   const body = readFileSync(at(`${id}.txt`), "utf8"); if (!/quarter/i.test(body) || body.length < 3000) continue;
