@@ -239,7 +239,7 @@ function overviewHtml(v) {
   return `<div class="price"><div class="pline"></div><div class="spans" role="group">${[["1", "1 year"], ["3", "3 years"]].map(([y, w]) => `<button type="button" data-y="${y}" aria-pressed="${y === "1"}">${w}</button>`).join("")}</div></div>
     <dl class="key">${v.ratios.map((r) => `<div><dt>${esc(r.name)}</dt><dd>${esc(typeof r.value === "number" ? inr(r.value) : r.value).replace("-", "\u2212")}${r.unit ? `<small>${r.unit}</small>` : ""}</dd></div>`).join("")}</dl>
     ${part("Results", two(results))}
-    ${part("Where sales come from", v.mix.length ? two(v.mix.map(ring)) : "").replace("Where sales come from", v.lender ? (v.mix.some((m) => /^Loans/.test(m.title)) ? "What it lends" : "Where income comes from") : "Where sales come from")}
+    ${part("Where sales come from", v.mix.length ? two([...v.mix.map(ring), ...(v.divisions || []).slice(0, 4 - (v.mix.length % 2)).map(chart)]) : "").replace("Where sales come from", v.lender ? (v.mix.some((m) => /^Loans/.test(m.title)) ? "What it lends" : "Where income comes from") : "Where sales come from")}
     ${part("How it runs", v.measures.length ? two(v.measures.map(chart)) : "")}
     ${part("Who it sells through", v.facts.some((f) => f.name === "Dealers") ? `<dl class="key facts3">${v.facts.map((f) => `<div><dt>${esc(f.name)}</dt><dd>${esc(typeof f.value === "number" ? inr(f.value) : f.value)}</dd></div>`).join("")}</dl><p class="by"><a href="${esc(v.facts[0].url)}" target="_blank" rel="noopener">${esc(v.facts[0].label)}</a></p>` : "")}
     ${part("Rivals", peers)}

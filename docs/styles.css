@@ -402,3 +402,5 @@ main { max-width: 920px; }
   .riv { font-size: 14px; } .riv th, .riv td { padding-left: 14px; } .riv th:first-child { min-width: 128px; }
 }
 @media (prefers-reduced-motion: reduce) { .pline svg, .plot.line svg, .bar1 i, .disc svg { transition: none !important; } }
+/* a chart on its own takes the full width, so half the page is never left empty */
+.two > .ch:only-child { grid-column: 1 / -1; }
