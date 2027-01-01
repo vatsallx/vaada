@@ -58,7 +58,7 @@ Price, market value, results, company measures by quarter, splits and ownership.
 4. A second, stronger model that did not do the reading judges every chart by the rules in `pipeline/company/audit.md`. It can keep, fix or drop.
 5. `node pipeline/company/approve.mjs TICKER` lists the company for publishing only if that judgement was made on exactly these numbers. Change a number and it must be judged again.
 
-When a page ends up with fewer than three measures, a model reads that company's documents again in full, by `pipeline/company/deep.md`, and steps 3 to 5 are repeated.
+Each page gets a second, full reading of that company's documents by `pipeline/company/deep.md`, and steps 3 to 5 are repeated. All 125 have had it.
 
 `node pipeline/company/show.mjs TICKER` prints a page as plain lines. A quarter that could not be proven is left empty, not guessed.
 

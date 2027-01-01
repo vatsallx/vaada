@@ -16,3 +16,4 @@ Write `data/next/work/T.verdict.json`: `{ "keep": ["id", ...], "drop": { "id": "
 Reply with one line per company: kept, dropped, fixed.
 
 No two mixes on a page may end up with the same name, and a new name must still tell the reader how it differs from the others.
+- A division chart is built by code from the results filings and has no block. If its older quarters are on another basis, hide it: `"hide": {"Division name": "why"}` beside keep, drop and fix.

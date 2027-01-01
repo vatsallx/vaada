@@ -167,6 +167,7 @@ if (!lender && mix.some((m) => /results filing$/.test(m.label || ""))) {
     const k = key(name); if (!now.m || name === "Others" || (now.m.get(k) || 0) < now.all * 0.08) continue;
     const pts = []; for (let i = qs.length - 1; i >= 0; i--) { const hit = qs[i].m && [...qs[i].m].filter(([x]) => same(x, k)); if (!hit || hit.length !== 1 || !(hit[0][1] > 0)) break; pts.unshift({ period: qs[i].period, value: Math.round(hit[0][1]), label: `${qs[i].period.slice(0, 2)} ${qs[i].period.slice(2)} results filing`, url: qs[i].url }); } // unbroken to the newest quarter
     const leap = pts.find((p, i) => (i >= 4 && (p.value / pts[i - 4].value > 2.5 || p.value / pts[i - 4].value < 0.4)) || (i && (p.value / pts[i - 1].value > 4 || p.value / pts[i - 1].value < 0.25)));
+    if (judged && verdict.hide?.[name]) continue; // a division whose older quarters were later restated, hidden by the checker
     if (leap) { odd.push(`division ${name} ${leap.period}: a leap, left out`); continue; }
     if (pts.length >= 6) divisions.push({ name, unit: "₹ crore", draw: "bars", points: pts });
   }
