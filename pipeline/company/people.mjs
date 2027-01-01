@@ -35,8 +35,9 @@ for (const T of list) {
   const cases = d.cases.map((c) => ({ ...cite(c), ...(c.stage ? {} : marks[c.what]) }));
   if (cases.some((c) => !c.stage)) { console.log(`${T} NOT built: a case without a stage`); continue; }
   const changes = d.changes.map(cite), auditor = cite(d.auditor), view = JSON.parse(text(`next/view/${T}.json`));
-  const year = view.quarters.slice(-4).reduce((s, q) => s + (q.profit || 0), 0), now = Date.now(), months = (iso) => (now - new Date(iso)) / 2.63e9;
+  const year = view.quarters.slice(-4).reduce((s, q) => s + (q.profit || 0), 0), sales = view.quarters.slice(-4).reduce((s, q) => s + (q.sales || 0), 0), size = year > 0 ? year : sales * 0.05, now = Date.now(), months = (iso) => (now - new Date(iso)) / 2.63e9;
   // warning signs, by rule and never by opinion
+  // a case is large when it passes 5% of a year's profit; after a loss, a year's profit is taken as 5% of sales
   const TOP = /^(part-time |non-executive |executive |interim )*chair|chief executive|\bCEO\b|managing director|chief financial/i, signs = [];
   const minor = /deputy|joint|vice/i, gone = changes.filter((c) => c.what === "left" && TOP.test(c.role) && !minor.test(c.role) && !/interim/i.test(c.role) && months(c.date) < 12);
   if (auditor?.opinion === "qualified") signs.push({ say: "Auditor qualified the accounts", to: "auditor" });
@@ -44,7 +45,7 @@ for (const T of list) {
   for (const c of changes) if (c.what === "left" && /^resign/i.test(c.why || "") && !/nomination/i.test(c.why) && months(c.date) < 24 && (TOP.test(c.role) && !minor.test(c.role) || /auditor/i.test(c.role))) signs.push({ say: `${c.name} resigned as ${c.role.replace(/ and .*/, "").replace(/^part-time /i, "").toLowerCase().replace("ceo", "CEO")}`, when: c.date, to: `change:${changes.indexOf(c)}` });
   const jobs = new Set(gone.map((c) => (/chair/i.test(c.role) ? "chair" : /financial/i.test(c.role) ? "money" : "chief"))).size;
   if (jobs > 1) signs.push({ say: jobs > 2 ? "All three top jobs changed hands within a year" : "Two of the three top jobs changed hands within a year", to: `change:${changes.indexOf(gone[0])}` });
-  cases.forEach((c, i) => { c.red = (c.serious && c.stage === "open") || (c.crore >= Math.max(0, year) * 0.05 && c.crore >= 10 && (c.stage === "open" || (c.stage === "paid" && months(c.statusDate) < 24))) || undefined; if (c.red) signs.push({ say: c.what.replace(/\.$/, ""), crore: c.crore || undefined, show: c.show, when: c.statusDate, to: `case:${i}` }); });
+  cases.forEach((c, i) => { c.red = (c.serious && c.stage === "open") || (c.crore >= size * 0.05 && c.crore >= 10 && (c.stage === "open" || (c.stage === "paid" && months(c.statusDate) < 24))) || undefined; if (c.red) signs.push({ say: c.what.replace(/\.$/, ""), crore: c.crore || undefined, show: c.show, when: c.statusDate, to: `case:${i}` }); });
   const order = cases.map((c, i) => [c, i]).sort(([a], [b]) => (b.red ? 1 : 0) - (a.red ? 1 : 0) || (b.stage === "open") - (a.stage === "open") || String(b.statusDate).localeCompare(String(a.statusDate)));
   signs.forEach((s) => { if (s.to.startsWith("case:")) s.to = `case:${order.findIndex(([, i]) => i === +s.to.slice(5))}`; });
   // shares: what founders have pledged, and what insiders bought and sold in the market in a year
