@@ -29,7 +29,7 @@ for (const [id, m] of Object.entries(b.measures)) {
   const seen = new Set(); lines(id, m); seenOk(id, m);
   for (const p of m.points || []) { if (Number.isNaN(order(p.period))) bad.push(`${id} ${p.period}: bad period`); if (seen.has(p.period)) bad.push(`${id} ${p.period}: twice`); seen.add(p.period); test(`${id} ${p.period}`, p, p.value); }
 }
-if ((b.extra || []).length > 4) bad.push("extra: more than 4");
+if ((b.extra || []).length > 6) bad.push("extra: more than 6");
 for (const x of b.extra || []) { if (!x.series?.length && !x.seen?.length && !(x.points?.length >= 4)) bad.push(`extra ${x.name}: needs a line, a picture, or 4 quoted quarters`); if (x.points && !UNITS.has(x.unit)) bad.push(`extra ${x.name}: unit "${x.unit}" is not allowed`);
   { const had = new Set(); for (const p of x.points || []) { if (Number.isNaN(order(p.period))) bad.push(`extra ${x.name} ${p.period}: bad period`); if (had.has(p.period)) bad.push(`extra ${x.name} ${p.period}: twice`); had.add(p.period); test(`extra ${x.name} ${p.period}`, p, p.value); } }
   seenOk(`extra ${x.name}`, x); if (x.name.split(" ").length > 5) bad.push(`extra ${x.name}: name too long`); lines(`extra ${x.name}`, x); }

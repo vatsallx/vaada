@@ -1,4 +1,4 @@
-// node pipeline/company/filing.mjs TICKER : the results filings themselves (press release and data sheet), last 8 quarters, from NSE. First 30 pages of each.
+// node pipeline/company/filing.mjs TICKER : the results filings themselves (press release and data sheet), last 8 quarters, from NSE. First 100 pages of each.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process"; import { fileURLToPath } from "node:url";
 const t = process.argv[2], at = (p) => fileURLToPath(new URL(`../raw/${t}/${p}`, new URL("../../data/next/", import.meta.url)));
@@ -11,7 +11,7 @@ for (const x of all) {
   const [, mon, y] = x.an_dt.slice(0, 11).split("-"), m = M.indexOf(mon), q = [3, 3, 3, 4, 4, 4, 1, 1, 1, 2, 2, 2][m], fy = (m >= 6 ? +y + 1 : +y) % 100, id = `FQ${q}FY${fy}`;
   if (seen.has(id)) continue;
   if (!existsSync(at(`${id}.pdf`))) { try { curl(["-o", at(`${id}.pdf`), x.attchmntFile]); } catch { continue; } }
-  try { execFileSync("pdftotext", ["-layout", "-l", "30", at(`${id}.pdf`), at(`${id}.txt`)], { stdio: "ignore" }); } catch { continue; }
+  try { execFileSync("pdftotext", ["-layout", "-l", "100", at(`${id}.pdf`), at(`${id}.txt`)], { stdio: "ignore" }); } catch { continue; }
   const body = readFileSync(at(`${id}.txt`), "utf8"); if (!/quarter/i.test(body) || body.length < 3000) continue;
   seen.add(id); docs.push({ id, kind: "Filing", label: `Q${q} FY${fy} results filing`, date: `${y}-${String(m + 1).padStart(2, "0")}-${x.an_dt.slice(0, 2)}`, url: x.attchmntFile });
 }

@@ -12,7 +12,7 @@ const fetcher = async () => { while (i < list.length) { const t = list[i++];
   if (statfsSync(at(".")).bavail * statfsSync(at(".")).bsize < 5e9) { say("STOPPED: under 5 GB of disk left"); return; }
   const ok = await step(t, "fetch", () => has(`snap/${t}.json`) && docs(t).length > 0);
   await Promise.all([step(t, "nse", () => has(`nse/${t}.json`)), step(t, "brsr", () => has(`nse/${t}.brsr.json`))]);
-  if (ok) { await step(t, "filing", () => docs(t).some((d) => d.kind === "Filing")); ready.push(t); }
+  if (ok) { await step(t, "filing", () => docs(t).some((d) => d.kind === "Filing")); await step(t, "more", () => docs(t).some((d) => ["Sales", "Release"].includes(d.kind))); if (docs(t).some((d) => d.kind === "Sales")) await step(t, "sales", () => has(`sales/${t}.json`)); ready.push(t); }
 } };
 const reader = async () => { while (fetching || ready.length) { const t = ready.shift(); if (!t) { await new Promise((r) => setTimeout(r, 1000)); continue; } await step(t, "ocr", () => docs(t).filter((d) => d.kind === "Presentation" && d.pages <= 130).every((d) => d.ocr)); await step(t, "pack", () => has(`work/${t}.pack.txt`)); } };
 await Promise.all([Promise.all([fetcher(), fetcher(), fetcher()]).then(() => { fetching = false; }), reader()]);

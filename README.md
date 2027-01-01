@@ -52,11 +52,13 @@ Nothing reaches a page unless all of these hold. Checks 1 to 4 are plain code, n
 
 Price, market value, results, company measures by quarter, splits and ownership. 125 companies have one. The code is in `pipeline/company/`; what it downloads and works out stays in `data/`, which is not published. It needs a Mac for the step that reads pictures.
 
-1. `node pipeline/company/all.mjs TICKER` downloads the presentations, results filings, annual report and call transcripts, takes 12 quarters of results from NSE, reads the text inside chart pictures, and lifts every table and chart it can prove. No model. It ends with `data/next/work/TICKER.pack.txt`, a few pages picked out of several hundred.
+1. `node pipeline/company/all.mjs TICKER` downloads the presentations, results filings, press releases, monthly sales releases, annual report and call transcripts, takes 12 quarters of results from NSE, reads the text inside chart pictures, and lifts every table and chart it can prove. No model. It ends with `data/next/work/TICKER.pack.txt`, a few pages picked out of several hundred.
 2. A model reads that pack by the rules in `pipeline/company/read.md` and points at the lines that answer the measures for that sector (`sectors.mjs`). Most numbers are copied by code, not typed by the model.
 3. `zsh pipeline/company/judge.sh TICKER` checks that every number is on the page cited, builds the page, and lays each chart next to its source page.
 4. A second, stronger model that did not do the reading judges every chart by the rules in `pipeline/company/audit.md`. It can keep, fix or drop.
 5. `node pipeline/company/approve.mjs TICKER` lists the company for publishing only if that judgement was made on exactly these numbers. Change a number and it must be judged again.
+
+When a page ends up with fewer than three measures, a model reads that company's documents again in full, by `pipeline/company/deep.md`, and steps 3 to 5 are repeated.
 
 `node pipeline/company/show.mjs TICKER` prints a page as plain lines. A quarter that could not be proven is left empty, not guessed.
 
