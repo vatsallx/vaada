@@ -1,0 +1,9 @@
+name: Can it reach the sources
+on: workflow_dispatch
+jobs:
+  reach:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in "https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=KEI&type=Integrated%20Filing-%20Financials" "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_31122026.csv" "https://www.screener.in/company/KEI/consolidated/"; do
+            curl -sL -m 40 -A "vaada/0.1" -o out -w "%{http_code} %{size_download} %{time_total}s " "$u"; echo "$u"; head -c 120 out; echo; done
