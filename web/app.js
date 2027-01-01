@@ -8,6 +8,7 @@ const shareBtn = document.getElementById("share");
 const sheet = document.getElementById("sheet");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PUBLIC = "public" in document.documentElement.dataset; // the hosted copy: no server behind it to read a new company
+const V = document.documentElement.dataset.v ? `?v=${document.documentElement.dataset.v}` : ""; // every release has its own address for the data, so a saved list never meets a newer page
 const LIVE = document.documentElement.dataset.live || ""; // address of the live lookup (worker/), once it is switched on
 const WORD = { kept: "Kept", missed: "Missed", dropped: "Dropped", pending: "Pending" };
 const ORDER = ["kept", "missed", "dropped", "pending"];
@@ -55,7 +56,7 @@ const read = (url, ms = 20000) => fetch(url, { signal: AbortSignal.timeout(ms) }
 async function open(hit) {
   const ticker = hit[0], t = encodeURIComponent(ticker), have = built.get(ticker), mine = ++turn, here = () => mine === turn;
   if (have) {
-    const [d, v] = await Promise.all([read(`${BASE}/data/${t}.json`), have.view ? read(`${BASE}/view/${t}.json`) : {}]);
+    const [d, v] = await Promise.all([read(`${BASE}/data/${t}.json${V}`), have.view ? read(`${BASE}/view/${t}.json${V}`) : {}]);
     if (!here()) return;
     if (!d.n) return swap(() => stuck(hit, () => open(hit)));
     const numbers = d.n.numbers || (PUBLIC ? null : (await read(`/api/numbers/${t}`, 30000)).n);
@@ -71,7 +72,7 @@ async function open(hit) {
   const put = (n) => { if (!here() || (shown && JSON.stringify(shown.tables) === JSON.stringify(n.tables))) return; const first = !shown; shown = n; const c = { promises: null, view: null, numbers: keyed(n) }; if (first) swap(() => company(hit, c)); else if (!app.querySelector(".co2.used")) company(hit, c, true); };
   const soft = setTimeout(() => { if (here() && !shown) { drawn = true; swap(() => ghost(hit)); } }, 250); // only when there is a wait worth showing
   const live = PUBLIC ? (LIVE ? read(`${LIVE}/${t}`, 15000) : Promise.resolve({ none: true })) : read(`/api/numbers/${t}`, 30000);
-  const saved = PUBLIC ? await read(`${BASE}/numbers/${t}.json`, 8000) : {};
+  const saved = PUBLIC ? await read(`${BASE}/numbers/${t}.json${V}`, 8000) : {};
   if (saved.n) { clearTimeout(soft); put(saved.n); }
   const now = await live; clearTimeout(soft);
   if (now.n) put(now.n); else if (!shown && here()) swap(() => stuck(hit, now.none ? null : () => open(hit)));
@@ -476,7 +477,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 
 document.getElementById("home").addEventListener("click", (e) => { e.preventDefault(); go("/"); });
 addEventListener("popstate", route);
-const [all, index] = await Promise.all([getJson(`${BASE}/data/tickers.json`), getJson(`${BASE}/data/index.json`)]);
+const [all, index] = await Promise.all([getJson(`${BASE}/data/tickers.json${V}`), getJson(`${BASE}/data/index.json${V}`)]);
 built = new Map(index.map((c) => [c.ticker, c]));
 // a company read before it was listed here still needs a row
 tickers = [...all, ...index.filter((c) => !all.some((t) => t[0] === c.ticker)).map((c) => [c.ticker, c.company])];
