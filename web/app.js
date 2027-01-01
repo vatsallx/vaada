@@ -458,7 +458,7 @@ function bindPromises(box, d) {
 // The people: who runs it, what they did before, who came and went, and where each case stands
 function peopleHtml(t, company) {
   const by = (x) => `<p class="by"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a></p>`;
-  const when = (s) => (/^\d{4}-\d\d-\d\d$/.test(s) ? month(s) : s || "");
+  const when = (s) => (/^\d{4}-\d\d(-\d\d)?$/.test(s) ? month(s.slice(0, 7) + "-01") : s || "");
   const row = (a, b, c, inside) => `<li class="who"><button type="button" class="wrow" aria-expanded="false"><span class="w1">${a}</span><span class="w2">${b}</span>${c ? `<span class="w3">${c}</span>` : ""}</button><div class="more"><div><div class="inner">${inside}</div></div></div></li>`;
   const bit = (h, xs) => (xs.length ? `<div><h3>${h}</h3>${xs.map((x) => `<p>${x.html}</p>`).join("")}</div>` : "");
   const all = (...xs) => `<p class="by from">${[...new Map(xs.flat().filter((x) => x?.url).map((x) => [x.url, x])).values()].map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join("")}</p>`; // each document once, under everything it proves
