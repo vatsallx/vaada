@@ -44,3 +44,4 @@ A case about a person names that person in `what`, since the row on the page sho
 `stage` "paid" covers a penalty that was imposed and is not being fought, but `status` never says "paid" unless a document shows the payment: write "Penalty imposed, February 2024" instead.
 Pay for a bank or company that prints parts only: give the printed total. A sum you made yourself is not a printed total: leave pay out unless every part is quoted in `also`, and the page's `year` says what it leaves out ("FY26, without share options").
 Pay printed in dollars only: `"pay":{"usd":18.13,"year":"FY26",...}` in millions, no conversion.
+An amount printed as one figure with interest or penalty inside it still goes in `crore`; the text says "interest included". Leave `crore` empty only when no single figure is printed.
