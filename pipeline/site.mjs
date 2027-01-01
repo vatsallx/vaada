@@ -25,7 +25,8 @@ writeFileSync(new URL(".nojekyll", OUT), "");
 
 const put = (f, d) => writeFileSync(new URL(`data/${f}.json`, OUT), JSON.stringify(d));
 const VIEW = new URL("../data/next/view/", import.meta.url); // the overview of a company (data/next/build.mjs)
-const index = json("index").map((c) => ({ ...c, view: existsSync(new URL(`${encodeURIComponent(c.ticker)}.json`, VIEW)) || undefined }));
+const LIST = new URL("../data/next/ready.json", import.meta.url), READY = new Set(existsSync(LIST) ? JSON.parse(readFileSync(LIST, "utf8")) : []); // only companies whose every chart has been checked
+const index = json("index").map((c) => ({ ...c, view: (READY.has(c.ticker) && existsSync(new URL(`${encodeURIComponent(c.ticker)}.json`, VIEW))) || undefined }));
 // a new version of the script or styles gets a new address, so nobody sees a stale mix
 const stamp = (f) => `${f}?v=${createHash("sha1").update(readFileSync(new URL(f, WEB))).digest("hex").slice(0, 8)}`;
 const shell = readFileSync(new URL("index.html", WEB), "utf8").replace('"app.js"', `"${stamp("app.js")}"`).replace('"styles.css"', `"${stamp("styles.css")}"`).replace("<html ", `<html data-public data-live="${LIVE}" `);
