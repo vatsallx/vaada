@@ -1,8 +1,9 @@
 // Latest, Sectors, Find and Compare. Loaded only when one of them is opened; app.js lends it what the pages share.
 export default function explore(kit) {
-  const { app, go, esc, inr, moved, nice, read, tickers, built, BASE, V, unitSay, yearOf, nameOf, calm } = kit;
+  const { app, go, esc, inr, moved, nice, read, tickers, built, BASE, V, unitSay, yearOf, nameOf, calm, chart, bindCharts } = kit;
   let all = null;
   const load = async () => (all ||= (await read(`${BASE}/data/all.json${V}`)).n || []);
+  let whole = null; const industry = async () => (whole ||= (await read(`${BASE}/data/industry.json${V}`)).n || {});
   const views = new Map(), view = async (t) => { if (!views.has(t)) { const { n } = await read(`${BASE}/view/${encodeURIComponent(t)}.json${V}`); if (n) views.set(t, n); } return views.get(t); };
   const minus = (s) => String(s).replace(/^-/, "\u2212"), pct = (x) => `${minus(inr(x))}%`, plus = (x) => (Math.abs(x) < 0.05 ? "0.0%" : `${x > 0 ? "+" : "\u2212"}${Math.abs(x).toFixed(1)}%`), cr = (x) => `${x < 0 ? "\u2212" : ""}₹${inr(Math.round(Math.abs(x)))}`;
   const date = (d) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: new Date(`${d}T00:00:00`).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
@@ -53,8 +54,11 @@ export default function explore(kit) {
     // the same measure, in the same unit, from four companies or more, no older than half a year
     const same = new Map(); for (const o of own) for (const m of o.m) { if (m[3].length !== 6 || now - yearOf(m[3]) > 2) continue; const k = like(m[0], m[1], m[2]); if (!k || (o.t === "GRASIM" && s === "Cement") || (m[0] === "customers" && s === "Markets and wealth")) continue; if (!same.has(k)) same.set(k, []); if (!same.get(k).some((x) => x.o === o)) same.get(k).push({ o, m }); }
     const bars = [...same.values()].filter((x) => x.length >= 4 && !x.some((z) => z.m[4] < 0)).sort((a, b) => b.length - a.length).slice(0, 8).map((x) => { const names = x.map((z) => z.m[1]), name = [...names].sort((a, b) => names.filter((n) => n === b).length - names.filter((n) => n === a).length || a.length - b.length)[0], hi = Math.max(...x.map((z) => z.m[4])); return `<article class="hb"><h3>${esc(name)}</h3><ul>${x.sort((a, b) => b.m[4] - a.m[4]).slice(0, 12).map((z, i) => `<li data-go="/${encodeURIComponent(z.o.t)}" style="--w:${(z.m[4] / (hi || 1)).toFixed(4)};--i:${i}"><button type="button">${esc(z.o.n)}${tell(z.m[5]) ? `<small>${esc(tell(z.m[5]))}</small>` : ""}</button><i></i><b>${unitSay(z.m[4], z.m[2])}</b></li>`).join("")}</ul></article>`; });
-    const root = frame(s, `<div class="tab"></div><p class="next"><button type="button" data-go="/compare?c=${own.slice(0, 4).map((o) => encodeURIComponent(o.t)).join(",")}">Compare the largest</button></p>${bars.length ? `<section class="part"><h2>Side by side</h2><div class="two">${bars.join("")}</div></section>` : ""}`);
-    table(root.querySelector(".tab"), own, lend ? ["cap", "sy", "py", "roe", "pb", "y1"] : ["cap", "sy", "py", "margin", "roce", "pe", "y1"], "cap", lend); follow(root); seen(root);
+    // totals for the whole industry, from the body that publishes them
+    const year = (p) => `${p.slice(0, 4) - 1}${p.slice(4)}`, totals = ((await industry())[s] || []).map((c) => { const was = new Map(c.points.map((p) => [p[0], p[1]])); return chart({ name: c.name, unit: c.unit, draw: c.draw, points: c.points.map(([period, value, url, change]) => ({ period, value, url, label: c.label, side: change !== undefined ? `${plus(change)} in a year` : c.flow || !was.get(year(period)) ? "" : `${plus((value / was.get(year(period)) - 1) * 100)} in a year` })) }); });
+    if (param("s") !== s) return; // moved on while this loaded
+    const root = frame(s, `<div class="tab"></div><p class="next"><button type="button" data-go="/compare?c=${own.slice(0, 4).map((o) => encodeURIComponent(o.t)).join(",")}">Compare the largest</button></p>${totals.length ? `<section class="part industry"><h2>The whole industry</h2><div class="two">${totals.join("")}</div></section>` : ""}${bars.length ? `<section class="part"><h2>Side by side</h2><div class="two">${bars.join("")}</div></section>` : ""}`);
+    table(root.querySelector(".tab"), own, lend ? ["cap", "sy", "py", "roe", "pb", "y1"] : ["cap", "sy", "py", "margin", "roce", "pe", "y1"], "cap", lend); follow(root); seen(root); const w = root.querySelector(".industry"); if (w) bindCharts(w);
   }
 
   /* find: a few plain conditions, and the companies that meet them */

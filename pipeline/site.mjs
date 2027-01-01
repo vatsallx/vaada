@@ -41,7 +41,9 @@ for (const [ticker, company] of json("tickers")) if (READY.has(ticker) && !done.
 const company = (t) => (only.has(t) ? { ticker: t, company: index.find((c) => c.ticker === t).company } : json(t));
 // a new version of the script or styles gets a new address, so nobody sees a stale mix
 const stamp = (f) => `${f}?v=${createHash("sha1").update(readFileSync(new URL(f, WEB))).digest("hex").slice(0, 8)}`;
-const hash = createHash("sha1"); hash.update(JSON.stringify([index, json("tickers"), [...numbers]]));
+const INDUSTRY = load(new URL("data/industry.json", WEB)); // totals for a whole industry (pipeline/company/industry.py)
+if (INDUSTRY) put("industry", INDUSTRY);
+const hash = createHash("sha1"); hash.update(JSON.stringify(INDUSTRY || 0)); hash.update(JSON.stringify([index, json("tickers"), [...numbers]]));
 for (const { ticker, view } of index) { hash.update(JSON.stringify(company(ticker))); if (view) hash.update(JSON.stringify(viewOf(ticker))); }
 const V = hash.digest("hex").slice(0, 8);
 const shell = readFileSync(new URL("index.html", WEB), "utf8").replace("<html ", `<html data-x="${stamp("explore.js").split("=")[1]}${stamp("excel.js").split("=")[1]}" `).replace('"app.js"', `"${stamp("app.js")}"`).replace('"styles.css"', `"${stamp("styles.css")}"`).replace("<html ", `<html data-public data-live="${LIVE}" data-v="${V}" `);

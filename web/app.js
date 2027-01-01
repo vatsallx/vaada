@@ -48,7 +48,7 @@ async function route() {
   const way = ticker.toLowerCase(); ways.hidden = !!ticker && !WAYS.includes(way);
   ways.querySelectorAll("a").forEach((a) => (a.dataset.w === way ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   if (!ticker) { page = null; swap(home); return; }
-  if (WAYS.includes(way)) { page = null; turn++; shareBtn.hidden = true; more ||= (await import(`./explore.js?v=${document.documentElement.dataset.x || ""}`)).default({ app, go, esc, inr, moved, nice, read, tickers, built, BASE, V, unitSay, yearOf, nameOf, calm }); more[way](); return; }
+  if (WAYS.includes(way)) { page = null; turn++; shareBtn.hidden = true; more ||= (await import(`./explore.js?v=${document.documentElement.dataset.x || ""}`)).default({ app, go, esc, inr, moved, nice, read, tickers, built, BASE, V, unitSay, yearOf, nameOf, calm, chart, bindCharts: bindOverview }); more[way](); return; }
   const hit = tickers.find((c) => c[0] === ticker) || tickers.find((c) => c[2] === ticker);
   if (!hit) { go("/", true); return; }
   if (hit[0] !== ticker) { go(`/${encodeURIComponent(hit[0])}`, true); return; }
