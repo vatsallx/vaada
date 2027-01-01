@@ -50,7 +50,7 @@ Nothing reaches a page unless all of these hold. Checks 1 to 4 are plain code, n
 
 ## The overview page
 
-Price, market value, results, company measures by quarter, splits and ownership. 125 companies have one. The code is in `pipeline/company/`; what it downloads and works out stays in `data/`, which is not published. It needs a Mac for the step that reads pictures.
+Price, market value, results, company measures by quarter, splits and ownership. 225 companies have one. The code is in `pipeline/company/`; what it downloads and works out stays in `data/`, which is not published. It needs a Mac for the step that reads pictures.
 
 1. `node pipeline/company/all.mjs TICKER` downloads the presentations, results filings, press releases, monthly sales releases, annual report and call transcripts, takes 12 quarters of results from NSE, reads the text inside chart pictures, and lifts every table and chart it can prove. No model. It ends with `data/next/work/TICKER.pack.txt`, a few pages picked out of several hundred.
 2. A model reads that pack by the rules in `pipeline/company/read.md` and points at the lines that answer the measures for that sector (`sectors.mjs`). Most numbers are copied by code, not typed by the model.
@@ -58,7 +58,11 @@ Price, market value, results, company measures by quarter, splits and ownership.
 4. A second, stronger model that did not do the reading judges every chart by the rules in `pipeline/company/audit.md`. It can keep, fix or drop.
 5. `node pipeline/company/approve.mjs TICKER` lists the company for publishing only if that judgement was made on exactly these numbers. Change a number and it must be judged again.
 
-Each page gets a second, full reading of that company's documents by `pipeline/company/deep.md`, and steps 3 to 5 are repeated. All 125 have had it.
+Each page gets a second, full reading of that company's documents by `pipeline/company/deep.md`, and steps 3 to 5 are repeated. The first 125 have had it; the 100 added on 1 January 2027 were read once in full by `pipeline/company/one.md`, then checked the same way.
+
+New quarters: `pipeline/company/DAILY.md`. `due.mjs` asks which companies have reported, `update.mjs` collects the new quarter, `weekly.mjs` refreshes every price line in about half a minute, `tidy.mjs` removes documents that can be downloaded again.
+
+The share price on a page is live: `worker/` asks Yahoo Finance, and the page asks again every 30 seconds while the market is open.
 
 `node pipeline/company/show.mjs TICKER` prints a page as plain lines. A quarter that could not be proven is left empty, not guessed.
 
