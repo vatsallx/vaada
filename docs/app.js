@@ -208,6 +208,7 @@ const unitSay = (v, unit) => { const s = inr(Math.abs(v)).replace(/^/, v < 0 ? "
 
 const charts = []; // what each drawn chart holds, by number
 function chart({ name, note = "", unit, draw, points, color }) {
+  if (!points?.length) return ""; // nothing reported, nothing drawn
   const s = steps(points), id = charts.push({ s, unit, points }) - 1, last = s.length - 1, n = s.length;
   const vs = points.map((p) => p.value), W = 360, H = 112;
   let body;
@@ -234,10 +235,11 @@ function ring(m) {
 }
 
 function overviewHtml(v) {
+  const inc = v.lender || v.sector === "Insurance"; // lenders and insurers earn income, not sales
   const two = (arr) => `<div class="two">${arr.join("")}</div>`, part = (title, html) => (html ? `<section class="part"><h2>${title}</h2>${html}</section>` : "");
   const q = v.quarters.filter((x) => x.sales !== null), pts = (f) => q.map((x) => ({ period: x.period, value: f(x) })).filter((p) => p.value !== null);
-  const results = [chart({ name: v.lender ? "Income" : "Sales", unit: "₹ crore", draw: "bars", points: pts((x) => Math.round(x.sales)) }), chart({ name: "Net profit", unit: "₹ crore", draw: "bars", points: pts((x) => Math.round(x.profit)) }), chart({ name: `Profit kept from each ₹100 of ${v.lender ? "income" : "sales"}`, unit: "₹", draw: "line", points: pts((x) => +((x.profit / x.sales) * 100).toFixed(1)) }), v.ret && chart({ ...v.ret, draw: "line" })].filter(Boolean);
-  const peers = v.peers.length > 1 ? `<div class="wide"><table class="riv"><thead><tr><th></th><th>${v.lender ? "Income" : "Sales"}, ₹ crore</th><th>3 year growth</th>${v.lender ? "" : "<th>Operating margin</th>"}<th>${v.lender ? "Return on equity" : "Return on capital"}</th><th>Price to earnings</th></tr></thead><tbody>${v.peers.map((p) => { const c = (x, u = "") => `<td>${x === null || x === undefined ? "" : `${String(inr(x)).replace("-", "\u2212")}${u}`}</td>`; return `<tr data-t="${esc(p.ticker)}"${p.ticker === v.ticker ? ' class="on"' : ""}><th><button type="button">${esc(p.name.replace(/ (Limited|Ltd\.?)$/i, ""))}</button></th>${c(p.sales)}${c(p.growth, "%")}${v.lender ? "" : c(p.margin, "%")}${c(v.lender ? p.roe : p.roce, "%")}${c(p.pe)}</tr>`; }).join("")}</tbody></table></div>` : "";
+  const results = [chart({ name: inc ? "Income" : "Sales", unit: "₹ crore", draw: "bars", points: pts((x) => Math.round(x.sales)) }), chart({ name: "Net profit", unit: "₹ crore", draw: "bars", points: pts((x) => Math.round(x.profit)) }), chart({ name: `Profit kept from each ₹100 of ${inc ? "income" : "sales"}`, unit: "₹", draw: "line", points: pts((x) => +((x.profit / x.sales) * 100).toFixed(1)) }), v.ret && chart({ ...v.ret, draw: "line" })].filter(Boolean);
+  const peers = v.peers.length > 1 ? `<div class="wide"><table class="riv"><thead><tr><th></th><th>${inc ? "Income" : "Sales"}, ₹ crore</th><th>3 year growth</th>${v.lender ? "" : "<th>Operating margin</th>"}<th>${v.lender ? "Return on equity" : "Return on capital"}</th><th>Price to earnings</th></tr></thead><tbody>${v.peers.map((p) => { const c = (x, u = "") => `<td>${x === null || x === undefined ? "" : `${String(inr(x)).replace("-", "\u2212")}${u}`}</td>`; return `<tr data-t="${esc(p.ticker)}"${p.ticker === v.ticker ? ' class="on"' : ""}><th><button type="button">${esc(p.name.replace(/ (Limited|Ltd\.?)$/i, ""))}</button></th>${c(p.sales)}${c(p.growth, "%")}${v.lender ? "" : c(p.margin, "%")}${c(v.lender ? p.roe : p.roce, "%")}${c(p.pe)}</tr>`; }).join("")}</tbody></table></div>` : "";
   return `<div class="price"><div class="pline"></div><div class="spans" role="group">${[["1", "1 year"], ["3", "3 years"]].map(([y, w]) => `<button type="button" data-y="${y}" aria-pressed="${y === "1"}">${w}</button>`).join("")}</div></div>
     <dl class="key">${v.ratios.map((r) => `<div><dt>${esc(r.name)}</dt><dd>${esc(typeof r.value === "number" ? inr(r.value) : r.value).replace("-", "\u2212")}${r.unit ? `<small>${r.unit}</small>` : ""}</dd></div>`).join("")}</dl>
     ${part("Results", two(results))}
