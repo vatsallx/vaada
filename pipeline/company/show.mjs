@@ -1,0 +1,3 @@
+// node pipeline/company/show.mjs T... : one line per chart, for a quick read by eye
+import { readFileSync } from "node:fs"; const at = (p) => new URL(p, new URL("../../data/next/", import.meta.url));
+for (const t of process.argv.slice(2)) { const v = JSON.parse(readFileSync(at(`view/${t}.json`), "utf8")); console.log(`\n${t}: ${v.about}`); for (const m of v.measures) console.log(`  ${m.name} [${m.unit}] ${m.note || ""} | ${m.points.map((p) => `${p.period}=${p.value}`).join(" ")}`); for (const m of v.mix) console.log(`  MIX ${m.title} ${m.period}: ${m.parts.map((p) => `${p.name} ${p.value}`).join(", ")}`); console.log(`  rivals ${v.peers.map((p) => `${p.ticker} ${p.pe ?? "-"}`).join(", ")}`); }

@@ -24,7 +24,7 @@ for (const f of ["app.js", "card.js", "styles.css"]) copyFileSync(new URL(f, WEB
 writeFileSync(new URL(".nojekyll", OUT), "");
 
 const put = (f, d) => writeFileSync(new URL(`data/${f}.json`, OUT), JSON.stringify(d));
-const VIEW = new URL("../data/next/view/", import.meta.url); // the overview of a company (data/next/build.mjs)
+const VIEW = new URL("../data/next/view/", import.meta.url); // the overview of a company (pipeline/company/build.mjs)
 const LIST = new URL("../data/next/ready.json", import.meta.url), READY = new Set(existsSync(LIST) ? JSON.parse(readFileSync(LIST, "utf8")) : []); // only companies whose every chart has been checked
 const index = json("index").map((c) => ({ ...c, view: (READY.has(c.ticker) && existsSync(new URL(`${encodeURIComponent(c.ticker)}.json`, VIEW))) || undefined }));
 // a new version of the script or styles gets a new address, so nobody sees a stale mix
