@@ -85,3 +85,7 @@ Who runs a company, what they did before, who came and went, and where each case
 ### New results without a computer on
 
 `.github/workflows/results.yml` runs every hour on GitHub. `new-results.mjs` adds a new quarter's sales and profit to a page only when the previous quarter in the same filings matches the page exactly. Run over all 225 companies with their last quarter hidden, it gave back 215 exactly, none wrong, and left 10 alone. The rest of a new quarter still needs the reading described above.
+
+### Month by month
+
+Car makers, Coal India, ports, airports and a broker tell the exchanges their figures every month, between quarterly results. `monthly.md` has the rules and `monthly.mjs check T` tests each figure against the one the company printed a year later. When a company restates a month, the newer filing is used. When what it counts changes, the line starts again from that month.
