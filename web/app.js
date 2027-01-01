@@ -40,6 +40,7 @@ function go(path, replace) {
 
 async function route() {
   closeSheet();
+  leaveBar();
   clearTimeout(poll);
   const ticker = decodeURIComponent(location.pathname.slice(BASE.length + 1)).toUpperCase();
   if (!ticker) { page = null; swap(home); return; }
@@ -420,6 +421,7 @@ function company(hit, c, quiet) {
   </section>`;
   shareBtn.hidden = !d;
   if (!quiet) scrollTo(0, 0);
+  follow(name.replace(/ (Limited|Ltd\.?)$/i, ""), v);
   const root = app.firstElementChild, box = (v) => root.querySelector(`[data-p="${v}"]`), arrive = {};
   if (v) { box("overview").innerHTML = overviewHtml(v); priceLine(box("overview"), v, root.querySelector(".quote")); bindOverview(box("overview")); }
   if (d) { box("promises").innerHTML = promisesHtml(d); arrive.promises = bindPromises(box("promises"), d); }
@@ -439,6 +441,18 @@ function company(hit, c, quiet) {
     setTimeout(() => { from.hidden = true; box(to).hidden = false; enter(to); }, calm ? 0 : 220);
   });
 }
+
+// once the company's name has scrolled away, it waits in the bar with its price; a tap goes back up
+const hereBtn = document.getElementById("atbar"), bar = hereBtn.parentElement; let eye;
+function follow(name, v) {
+  leaveBar();
+  hereBtn.innerHTML = `<b>${esc(name)}</b>${v ? `<span>₹${v.close.price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>` : ""}`;
+  const h = app.querySelector(".name"); if (!h) return;
+  eye = new IntersectionObserver(([e]) => { const past = h.isConnected && !e.isIntersecting && e.boundingClientRect.top < 60; bar.classList.toggle("past", past); hereBtn.tabIndex = past ? 0 : -1; hereBtn.setAttribute("aria-hidden", String(!past)); }, { rootMargin: "-56px 0px 0px 0px" });
+  eye.observe(h);
+}
+function leaveBar() { eye?.disconnect(); bar.classList.remove("past"); hereBtn.tabIndex = -1; hereBtn.setAttribute("aria-hidden", "true"); }
+hereBtn.addEventListener("click", () => scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }));
 
 function countUp(el, to) {
   if (calm || !to) { el.textContent = to; return; }

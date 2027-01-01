@@ -404,3 +404,18 @@ main { max-width: 920px; }
 @media (prefers-reduced-motion: reduce) { .pline svg, .plot.line svg, .bar1 i, .disc svg { transition: none !important; } }
 /* a chart on its own takes the full width, so half the page is never left empty */
 .two > .ch:only-child { grid-column: 1 / -1; }
+
+/* scrolling: the company stays with you in the bar, and what you have read dissolves beneath it */
+.atbar { position: absolute; left: 50%; top: 50%; display: flex; align-items: baseline; gap: 10px; max-width: calc(100% - 240px); font-size: 15px; letter-spacing: -0.01em; white-space: nowrap; opacity: 0; transform: translate(-50%, 30%); pointer-events: none; transition: opacity 0.45s var(--ease), transform 0.6s var(--ease); }
+.atbar b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; } .atbar span { color: var(--grey); }
+.past .atbar { opacity: 1; transform: translate(-50%, -50%); pointer-events: auto; }
+@media (max-width: 640px) { .atbar { max-width: calc(100% - 210px); } .atbar span { display: none; } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .co2 > .tk2, .co2 > .name, .co2 > .about, .co2 > .quote, .co2 > .views, .price, .part > h2, .ch, .ring, .panel .key > div, .panel .wide { animation: leave linear both; animation-timeline: view(block 56px 0px); animation-range: exit 0% exit 100%; }
+    @keyframes leave { to { opacity: 0; transform: translateY(18%) scale(0.96); } }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .atbar { transition: none; } }
+.bar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 28px; background: linear-gradient(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0)); opacity: 0; pointer-events: none; transition: opacity 0.4s var(--ease); }
+.bar.past::after { opacity: 1; }
