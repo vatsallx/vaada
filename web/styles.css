@@ -454,9 +454,9 @@ main { max-width: 920px; }
 .w3 { text-align: right; } .w3 b { display: block; margin-bottom: 2px; font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -0.022em; color: var(--ink); } .w3 b small { font-size: 15px; font-weight: 500; letter-spacing: 0; }
 .w3:has(b) { grid-row: 1 / span 2; }
 .red .w3 b, .sign .w3 b { color: var(--red); }
-.sign .w1, .red .w1 { position: relative; padding-left: 22px; } .red .w2 { padding-left: 22px; }
+.sign .w1, .red .w1 { position: relative; padding-left: 22px; } .red .w2, .sign .w2 { padding-left: 22px; }
 .sign .w1::before, .red .w1::before { content: ""; position: absolute; left: 0; top: 0.42em; width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
-@media (max-width: 640px) { .w3 b { font-size: 18px; } .w3 b small { font-size: 12px; } .sign .w1, .red .w1, .red .w2 { padding-left: 17px; } .sign .w1::before, .red .w1::before { width: 8px; height: 8px; } }
+@media (max-width: 640px) { .w3 b { font-size: 18px; } .w3 b small { font-size: 12px; } .sign .w1, .red .w1, .red .w2, .sign .w2 { padding-left: 17px; } .sign .w1::before, .red .w1::before { width: 8px; height: 8px; } }
 
 /* a long list opens with its first few */
 .rest { display: none; } .full .rest { display: block; animation: come 0.6s var(--ease); } @keyframes come { from { opacity: 0; transform: translateY(10px); } }
