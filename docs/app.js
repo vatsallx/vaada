@@ -250,25 +250,54 @@ function overviewHtml(v) {
     ${part("Owners", v.owners ? `<div class="two one">${ring({ ...v.owners, title: "" })}</div>` : "")}`;
 }
 
+const rupees = (p) => `₹${p.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, moved = (p, from) => { const ch = ((p - from) / from) * 100; const n = Math.abs(ch).toFixed(1); return `${n === "0.0" ? "" : ch < 0 ? "\u2212" : "+"}${n}%`; };
+const IST = { timeZone: "Asia/Kolkata" }, clock = (t) => new Date(t * 1000).toLocaleTimeString("en-GB", { ...IST, hour: "numeric", minute: "2-digit", hour12: true }), dateOf = (t) => new Date(t * 1000).toLocaleDateString("en-CA", IST);
+
+// the price as it is now: asked for when the page opens, then twice a minute while the market is open and someone is looking
+let beat;
+function livePrice(ticker, root, use) {
+  clearTimeout(beat); if (!PUBLIC || !LIVE) return;
+  const ask = async () => { const { n } = await read(`${LIVE}/price/${encodeURIComponent(ticker)}`, 8000); if (!root.isConnected) return; if (n?.price > 0 || !root.dataset.asked) use(n?.price > 0 ? n : null); root.dataset.asked = ""; beat = setTimeout(next, n?.open ? 30000 : 300000); };
+  const next = () => { if (!root.isConnected) return; if (document.hidden) document.addEventListener("visibilitychange", next, { once: true }); else ask(); };
+  ask();
+}
+
 // the price: one line, and a finger on it
 function priceLine(box, v, head) {
   const el = box.querySelector(".pline"); let years = 1, set = [];
   // a company that listed less than a year, or three years, ago says since when instead
   const ago = (y) => { const d = new Date(v.close.date); d.setFullYear(d.getFullYear() - y); return +d + 21 * 864e5; }, first = +new Date(v.prices[0][0]), short = () => first > ago(years);
-  const show = (i) => { const [d, p] = set[i], a = set[0][1], ch = ((p - a) / a) * 100; head.querySelector(".now").textContent = `₹${p.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; head.querySelector(".chg").textContent = `${ch < 0 ? "\u2212" : "+"}${Math.abs(ch).toFixed(1)}%`; head.querySelector(".since").textContent = i === set.length - 1 ? (short() ? `Since ${day(set[0][0])}` : `${years === 1 ? "1 year" : "3 years"} to ${day(d)}`) : `${day(set[0][0])} to ${day(d)}`; };
+  const DAY = 0; let live = null, hover = false;
+  const show = (i) => {
+    const [d, p] = set[i], last = i === set.length - 1, now = live?.open ? clock(live.at) : day(v.close.date);
+    head.querySelector(".now").textContent = rupees(p); head.querySelector(".chg").textContent = moved(p, years === DAY ? live.before : set[0][1]);
+    head.querySelector(".since").textContent = years === DAY ? (last ? now : clock(d)) : !last ? `${day(set[0][0])} to ${day(d)}` : short() ? `Since ${day(set[0][0])}` : `${years === 1 ? "1 year" : "3 years"} to ${now}`;
+  };
   const draw = () => {
-    const end = new Date(v.close.date), from = new Date(end); from.setFullYear(end.getFullYear() - years); set = v.prices.filter((p) => new Date(p[0]) >= from);
-    const ps = set.map((p) => p[1]), lo = Math.min(...ps), hi = Math.max(...ps), W = 1000, H = 260, t0 = +new Date(set[0][0]), t1 = +new Date(set.at(-1)[0]);
-    const x = (d) => ((+new Date(d) - t0) / (t1 - t0)) * W, y = (p) => 14 + (1 - (p - lo) / (hi - lo || 1)) * (H - 28);
+    const end = new Date(v.close.date), from = new Date(end); from.setFullYear(end.getFullYear() - years);
+    set = years === DAY ? [...live.points.filter((p) => p[0] < live.at), [live.at, live.price]] : v.prices.filter((p) => new Date(p[0]) >= from);
+    const ps = set.map((p) => p[1]), lo = Math.min(...ps), hi = Math.max(...ps), W = 1000, H = 260, at = (d) => (years === DAY ? d : +new Date(d)), t0 = at(set[0][0]), t1 = at(set.at(-1)[0]);
+    const x = (d) => ((at(d) - t0) / (t1 - t0)) * W, y = (p) => 14 + (1 - (p - lo) / (hi - lo || 1)) * (H - 28);
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="${set.map(([d, p], i) => `${i ? "L" : "M"}${x(d).toFixed(1)} ${y(p).toFixed(1)}`).join("")}"/></svg><i class="hair" hidden></i><i class="dot"></i>`;
     el.at = (i) => [(x(set[i][0]) / W) * 100, (y(set[i][1]) / H) * 100];
     place(set.length - 1); show(set.length - 1); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("drawn-in")));
   };
   const place = (i, hair) => { const [a, b] = el.at(i), dot = el.querySelector(".dot"), h = el.querySelector(".hair"); dot.style.left = h.style.left = `${a}%`; dot.style.top = `${b}%`; h.hidden = !hair; };
-  el.addEventListener("pointermove", (e) => { const r = el.getBoundingClientRect(), f = (Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1)) * 100; let best = 0; set.forEach((_, i) => { if (Math.abs(el.at(i)[0] - f) < Math.abs(el.at(best)[0] - f)) best = i; }); place(best, true); show(best); });
-  el.addEventListener("pointerleave", () => { place(set.length - 1); show(set.length - 1); });
+  el.addEventListener("pointermove", (e) => { const r = el.getBoundingClientRect(), f = (Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1)) * 100; let best = 0; set.forEach((_, i) => { if (Math.abs(el.at(i)[0] - f) < Math.abs(el.at(best)[0] - f)) best = i; }); hover = true; place(best, true); show(best); });
+  el.addEventListener("pointerleave", () => { hover = false; place(set.length - 1); show(set.length - 1); });
   box.querySelector(".spans").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || +b.dataset.y === years) return; years = +b.dataset.y; box.querySelectorAll(".spans button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); el.classList.remove("drawn-in"); draw(); });
   draw();
+  // a newer price takes the last place on the line, and what hangs on the price moves with it
+  const close = v.close.price, key = (name) => [...box.querySelectorAll(".key:not(.facts3) > div")].find((x) => x.firstElementChild.textContent === name)?.lastElementChild.firstChild, hangs = [["Market value", 1], ["Price to earnings", 1], ["Price to book", 1], ["Dividend yield", -1]].map(([name, way]) => [key(name), way, v.ratios.find((x) => x.name === name)?.value]).filter((x) => x[0]);
+  return (n) => {
+    if (!n || n.price / close < 0.7 || n.price / close > 1.4) return; // a split since the last close, or a wrong price: the saved one stays
+    live = n; const d = dateOf(n.at); if (d < v.close.date) return void (live = null);
+    v.prices = [...v.prices.filter((p) => p[0] < d && p[0] !== v.soon), [d, n.price]]; v.soon = d; v.close = { date: d, price: n.price };
+    for (const [node, way, was] of hangs) node.textContent = typeof was === "string" ? `₹${Math.round((+was.replace(/[^\d.]/g, "") * n.price) / close).toLocaleString("en-IN")}` : inr(+(was * (n.price / close) ** way).toFixed(way > 0 ? 1 : 2));
+    const spans = box.querySelector(".spans"); if (!spans.querySelector('[data-y="0"]') && n.points.length > 2) { spans.insertAdjacentHTML("afterbegin", `<button type="button" data-y="0" aria-pressed="false">Today</button>`); if (spans.hidden) { spans.hidden = false; spans.querySelector('[data-y="3"]').remove(); spans.querySelector('[data-y="1"]').textContent = "All"; } }
+    if (!n.open) { const b = spans.querySelector('[data-y="0"]'); if (b) b.textContent = "1 day"; }
+    if (!hover) draw();
+  };
 }
 
 function bindOverview(box) {
@@ -420,7 +449,7 @@ function company(hit, c, quiet) {
   app.innerHTML = `<section class="result co2">
     <p class="tk2">${esc(ticker)}</p>
     <h1 class="name">${esc(name.replace(/ (Limited|Ltd\.?)$/i, ""))}</h1>
-    ${v ? `<p class="about">${esc(v.about)}</p><div class="quote"><span class="now"></span><span class="chg"></span><span class="since"></span></div>` : ""}
+    ${v ? `<p class="about">${esc(v.about)}</p><div class="quote"><span class="now"></span><span class="chg"></span><span class="since"></span></div>` : PUBLIC && LIVE ? `<div class="quote waits"><span class="now">\u00a0</span><span class="chg"></span><span class="since"></span></div>` : ""}
     ${views.length > 1 ? `<div class="views" role="tablist">${views.map(([x, w], i) => `<button type="button" role="tab" data-v="${x}" aria-selected="${!i}">${w}</button>`).join("")}</div>` : ""}
     ${views.map(([x], i) => `<div class="panel" data-p="${x}"${i ? " hidden" : ""}></div>`).join("") || `<p class="about">Nothing on record</p>`}
   </section>`;
@@ -428,7 +457,8 @@ function company(hit, c, quiet) {
   if (!quiet) scrollTo(0, 0);
   follow(name.replace(/ (Limited|Ltd\.?)$/i, ""), v);
   const root = app.firstElementChild, box = (v) => root.querySelector(`[data-p="${v}"]`), arrive = {};
-  if (v) { box("overview").innerHTML = overviewHtml(v); priceLine(box("overview"), v, root.querySelector(".quote")); bindOverview(box("overview")); }
+  if (v) { box("overview").innerHTML = overviewHtml(v); const move = priceLine(box("overview"), v, root.querySelector(".quote")); livePrice(ticker, root, (n) => { move(n); if (n && hereBtn.lastElementChild.tagName === "SPAN") hereBtn.lastElementChild.textContent = rupees(v.close.price); }); bindOverview(box("overview")); }
+  else livePrice(ticker, root, (n) => { const q = root.querySelector(".quote"); if (!n) return q.classList.contains("waits") && q.remove(); if (!q) return; q.querySelector(".now").textContent = rupees(n.price); q.querySelector(".chg").textContent = moved(n.price, n.before); q.querySelector(".since").textContent = n.open ? clock(n.at) : day(dateOf(n.at)); q.classList.remove("waits"); });
   if (d) { box("promises").innerHTML = promisesHtml(d); arrive.promises = bindPromises(box("promises"), d); }
   else if (!PUBLIC) { box("promises").innerHTML = `<h2 class="step">Calls not read yet</h2><button type="button" class="go">Connect Claude</button>`; box("promises").querySelector(".go").addEventListener("click", () => swap(() => wait(hit))); }
   if (f) numbersView(box("numbers"), f);

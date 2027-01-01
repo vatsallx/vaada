@@ -335,6 +335,7 @@ main { max-width: 920px; }
 
 /* ---- overview ---- */
 .quote { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-top: 30px; font-size: 17px; color: var(--grey); }
+.quote { transition: opacity 0.5s var(--ease); } .quote.waits { opacity: 0; }
 .quote .now { font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -0.035em; color: var(--ink); }
 .quote .chg { font-weight: 600; color: var(--ink); }
 .pline { position: relative; height: 260px; touch-action: pan-y; cursor: crosshair; }
