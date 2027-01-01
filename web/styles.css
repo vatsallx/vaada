@@ -419,3 +419,11 @@ main { max-width: 920px; }
 @media (prefers-reduced-motion: reduce) { .atbar { transition: none; } }
 .bar::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 28px; background: linear-gradient(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0)); opacity: 0; pointer-events: none; transition: opacity 0.4s var(--ease); }
 .bar.past::after { opacity: 1; }
+.plot.line path.over { stroke: color-mix(in oklab, var(--blue), #fff 72%); stroke-width: 1.5; }
+/* a ring on its own takes the whole row too */
+@media (min-width: 641px) {
+  .two:not(.one) > .ring:only-child { grid-column: 1 / -1; }
+  .two:not(.one) > .ring:only-child .both { grid-template-columns: 232px minmax(0, 1fr); gap: 72px; }
+  .two:not(.one) > .ring:only-child .disc { width: 232px; } .two:not(.one) > .ring:only-child .disc p { font-size: 34px; }
+  .two:not(.one) > .ring:only-child ul { font-size: 16px; } .two:not(.one) > .ring:only-child li { padding: 8px 0; }
+}

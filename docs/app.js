@@ -213,9 +213,10 @@ function chart({ name, note = "", unit, draw, points, color }) {
   let body;
   if (draw === "line") {
     const lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo || Math.abs(hi) || 1) * 0.14, x = (i) => 6 + (i / Math.max(n - 1, 1)) * (W - 12), y = (v) => 8 + (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * (H - 16);
-    let d = "", up = false; const dots = [];
+    let d = "", up = false, over = "", was = -1; const dots = [];
+    s.forEach((k, i) => { if (!k.p) return; if (was >= 0 && i - was > 1) over += `M${x(was).toFixed(1)} ${y(s[was].p.value).toFixed(1)}L${x(i).toFixed(1)} ${y(k.p.value).toFixed(1)}`; was = i; }); // across quarters nobody reported, a faint thread
     s.forEach((k, i) => { if (!k.p) { up = false; return; } d += `${up ? "L" : "M"}${x(i).toFixed(1)} ${y(k.p.value).toFixed(1)}`; if (!up && !s[i + 1]?.p) dots.push(i); up = true; });
-    body = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="${d}"/></svg>${s.map((k, i) => (k.p ? `<button type="button" class="spot${i === last ? " on" : ""}${dots.includes(i) ? " lone" : ""}" data-i="${i}" style="left:${((x(i) / W) * 100).toFixed(2)}%;--y:${((y(k.p.value) / H) * 100).toFixed(2)}%;--w:${(100 / n).toFixed(2)}%" aria-label="${nice(k.period)}: ${esc(inr(k.p.value))}"></button>` : "")).join("")}`;
+    body = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${over ? `<path class="over" d="${over}"/>` : ""}<path pathLength="1" d="${d}"/></svg>${s.map((k, i) => (k.p ? `<button type="button" class="spot${i === last ? " on" : ""}${dots.includes(i) ? " lone" : ""}" data-i="${i}" style="left:${((x(i) / W) * 100).toFixed(2)}%;--y:${((y(k.p.value) / H) * 100).toFixed(2)}%;--w:${(100 / n).toFixed(2)}%" aria-label="${nice(k.period)}: ${esc(inr(k.p.value))}"></button>` : "")).join("")}`;
   } else {
     const hi = Math.max(0, ...vs), lo = Math.min(0, ...vs), span = hi - lo || 1;
     body = s.map((k, i) => (k.p ? `<button type="button" class="bar1${i === last ? " on" : ""}${k.p.value < 0 ? " neg" : ""}" data-i="${i}" style="--h:${(Math.abs(k.p.value) / span).toFixed(4)};--z:${(-lo / span).toFixed(4)};--i:${i}" aria-label="${nice(k.period)}: ${esc(inr(k.p.value))}"><i></i></button>` : `<span class="bar1"></span>`)).join("");
