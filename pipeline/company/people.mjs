@@ -28,16 +28,16 @@ for (const T of list) {
   const v = existsSync(new URL(`${D}verdict.json`, ROOT)) ? JSON.parse(text(`${D}verdict.json`)) : {};
   if (mode !== "preview" && (v.print !== print || v.ok !== true || bad.length)) { console.log(`${T} NOT built: ${bad.length ? "facts without proof" : "not approved as it stands"}`); continue; }
   const report = JSON.parse(text(`${D}reports.json`)).data.find((r) => r.toYr === "2026")?.fileName;
-  const link = (s) => (s.startsWith("AR26") ? report : s), name = (s) => (s.startsWith("AR26") ? "Annual report 2026" : /sci\.gov\.in/.test(s) ? "Supreme Court of India" : /sebi\.gov\.in/.test(s) ? "SEBI order" : /prospectus/i.test(s) ? "Prospectus" : /nse(archives|india)|bseindia/.test(s) ? "Exchange filing" : new URL(s).hostname.replace(/^www\./, ""));
+  const link = (s) => (s.startsWith("AR26") ? report : s), name = (s) => (s.startsWith("AR26") ? "Annual report 2026" : /sci\.gov\.in/.test(s) ? "Supreme Court of India" : /1764314864285/.test(s) ? "Prospectus" : /(livelaw|livelawbiz|lawbeat)\.in|livelawbiz\.com/.test(s) && /\.pdf/i.test(s) ? "Court order" : /myneta\.info/.test(s) ? "Election affidavit" : /sebi\.gov\.in/.test(s) ? "SEBI order" : /prospectus/i.test(s) ? "Prospectus" : /nse(archives|india)|bseindia/.test(s) ? "Exchange filing" : new URL(s).hostname.replace(/^www\./, ""));
   const cite = (x) => x && Object.fromEntries(Object.entries(x).filter(([k]) => k !== "src").map(([k, y]) => [k, Array.isArray(y) ? y.map((z) => (z && typeof z === "object" ? cite(z) : z)) : y && typeof y === "object" ? cite(y) : y]).concat(x.src ? [["url", link(x.src)], ["label", name(x.src)]] : []));
   // stage, amount and seriousness of each case: in the file itself, or in marks.json for the first five, read before the fields existed
   const marks = existsSync(new URL(`${D}marks.json`, ROOT)) ? JSON.parse(text(`${D}marks.json`)) : {};
   const cases = d.cases.map((c) => ({ ...cite(c), ...(c.stage ? {} : marks[c.what]) }));
   if (cases.some((c) => !c.stage)) { console.log(`${T} NOT built: a case without a stage`); continue; }
   const changes = d.changes.map(cite), auditor = cite(d.auditor), view = JSON.parse(text(`next/view/${T}.json`));
-  const year = view.quarters.slice(-4).reduce((s, q) => s + (q.profit || 0), 0), sales = view.quarters.slice(-4).reduce((s, q) => s + (q.sales || 0), 0), size = year > 0 ? year : sales * 0.05, now = Date.now(), months = (iso) => (now - new Date(iso)) / 2.63e9;
+  const year = view.quarters.slice(-4).reduce((s, q) => s + (q.profit || 0), 0), sales = view.quarters.slice(-4).reduce((s, q) => s + (q.sales || 0), 0), oneOff = view.quarters.slice(-4).some((q) => q.profit < 0) && view.quarters.slice(-4).some((q) => q.profit > q.sales), size = year > 0 && !oneOff ? year : sales * 0.05, now = Date.now(), months = (iso) => (now - new Date(iso)) / 2.63e9;
   // warning signs, by rule and never by opinion
-  // a case is large when it passes 5% of a year's profit; after a loss, a year's profit is taken as 5% of sales
+  // a case is large when it passes 5% of a year's profit; after a loss, a year's profit is taken as 5% of sales, as it is when one freak quarter turns a loss into a profit
   const TOP = /^(part-time |non-executive |executive |interim )*chair|chief executive|\bCEO\b|managing director|chief financial/i, signs = [];
   const minor = /deputy|joint|vice/i, gone = changes.filter((c) => c.what === "left" && TOP.test(c.role) && !minor.test(c.role) && !/interim/i.test(c.role) && months(c.date) < 12);
   if (auditor?.opinion === "qualified") signs.push({ say: "Auditor qualified the accounts", to: "auditor" });
