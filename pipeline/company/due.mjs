@@ -1,6 +1,7 @@
 // node pipeline/company/due.mjs : which companies with a page have filed a newer quarter than the page shows, and what each still needs.
 // Asks NSE only about companies that are behind, so most days it asks nothing at all. Writes data/next/updates.json.
 import { readFileSync, writeFileSync, existsSync } from "node:fs"; import { execFile } from "node:child_process"; import { promisify } from "node:util"; const run = promisify(execFile);
+import { screenerPage, parseFinancials } from "../screener.mjs"; import { pageId } from "../financials.mjs";
 const at = (p) => new URL(p, new URL("../../data/next/", import.meta.url)), load = (p, or) => (existsSync(at(p)) ? JSON.parse(readFileSync(at(p), "utf8")) : or);
 const order = (p) => { const m = /^Q([1-4])FY(\d\d)$/.exec(p || ""); return m ? +m[2] * 4 + +m[1] - 4 : -1; }, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = new Date(process.argv[2] || Date.now()), M = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -11,6 +12,8 @@ const state = load("updates.json", {}), days = (d) => (now - Date.parse(d)) / 86
 const behind = load("ready.json", []).filter((t) => order(load(`view/${t}.json`)?.quarters?.at(-1)?.period) < order(last));
 const ask = async (t) => {
   const shown = load(`view/${t}.json`)?.quarters?.at(-1)?.period;
+  // a company that files nothing with NSE (MCX): the newest quarter on its Screener page
+  if (!load(`nse/${t}.json`)?.quarters.length) { asked++; try { const h = parseFinancials(t, await screenerPage(pageId(t))).tables.quarters.periods.at(-1), [mon, yy] = h.split(" "), newest = named(`-${mon}-${yy.slice(-2)}`); if (order(newest) > order(shown) && state[t]?.quarter !== newest) state[t] = { quarter: newest, filed: now.toISOString().slice(0, 10) }; } catch { failed++; } return; }
   let rows = null; for (let go = 0; go < 2 && !rows; go++) { try { rows = JSON.parse((await run("curl", ["-sfL", "-m", "40", "-A", "vaada/0.1", `https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(t)}&type=Integrated%20Filing-%20Financials`], { maxBuffer: 3e7 })).stdout).data || []; } catch { await sleep(3000); } }
   asked++; if (!rows) { failed++; return; } await sleep(700);
   const newest = rows.map((r) => named(r.qe_Date)).sort((a, b) => order(a) - order(b)).at(-1);

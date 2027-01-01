@@ -1,4 +1,4 @@
-// node pipeline/company/nse.mjs TICKER
+// node pipeline/company/nse.mjs TICKER [--prices]   --prices: only splits and the price line; quarters and owners stay as they are
 // Everything a company files in machine-readable form, straight from NSE. No Screener, no model.
 // Quarterly sales, profit and sales by segment; owners; splits and bonuses; and the weekly price line adjusted for them.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
@@ -12,7 +12,8 @@ const when = (s) => { const [d, m, y] = s.toUpperCase().split("-"); return `${y}
 const name = (iso) => { const y = +iso.slice(0, 4), m = +iso.slice(5, 7), q = { 3: 4, 6: 1, 9: 2, 12: 3 }[m]; return q ? `Q${q}FY${String((m > 3 ? y + 1 : y) % 100).padStart(2, "0")}` : null; };
 const crore = (v) => (v === undefined || v === "" ? null : Math.round(Number(v) / 1e5) / 100);
 
-const [fresh, older, acts, own] = await Promise.all([
+const old = process.argv[3] === "--prices" ? JSON.parse(readFileSync(new URL(`nse/${t}.json`, new URL("../../data/next/", import.meta.url)), "utf8")) : null;
+const [fresh, older, acts, own] = old ? [null, null, await json(`${N}corporates-corporateActions?index=equities&symbol=${E}`), null] : await Promise.all([
   json(`${N}integrated-filing-results?index=equities&symbol=${E}&type=Integrated%20Filing-%20Financials`),
   json(`${N}corporates-financial-results?index=equities&symbol=${E}&period=Quarterly`),
   json(`${N}corporates-corporateActions?index=equities&symbol=${E}`),
@@ -27,7 +28,7 @@ const con = files.some((f) => f.con && f.end === newest); // one basis throughou
 const byEnd = new Map(); for (const f of files) if (f.con === con && !byEnd.has(f.end)) byEnd.set(f.end, f);
 const list = [...byEnd.values()].sort((a, b) => a.end.localeCompare(b.end)).slice(-12);
 
-const quarters = [];
+const quarters = old ? [...old.quarters] : [];
 const read = async (f) => {
   let x; try { x = await get(f.url); } catch { return; }
   // contexts that are this quarter alone: about three months long and ending on the day
@@ -48,6 +49,7 @@ for (const a of acts || []) {
   const f = s.match(/(?:split|sub-?division)[\s\S]*?from[\s\S]*?R[es]\.?\s*(\d+)[\s\S]*?to[\s\S]*?R[es]\.?\s*(\d+)/i); if (f) k *= +f[1] / +f[2];
   if (k !== 1 && a.exDate !== "-") steps.push({ date: when(a.exDate), k, subject: s });
 }
+if (old && !acts) steps.push(...old.steps); // NSE did not answer: the splits known so far
 const P = new URL("../prices/", new URL("../../data/next/", import.meta.url)), line = [];
 for (const f of readdirSync(P).sort()) {
   const row = readFileSync(new URL(f, P), "utf8").match(new RegExp(`^${t.replace(/[&-]/g, "\\$&")},[^,]*,(.*)$`, "m"));
@@ -55,6 +57,6 @@ for (const f of readdirSync(P).sort()) {
   line.push([d, +(steps.filter((s) => s.date > d).reduce((v, s) => v / s.k, +row[1])).toFixed(2)]);
 }
 mkdirSync(new URL("nse/", new URL("../../data/next/", import.meta.url)), { recursive: true });
-writeFileSync(new URL(`nse/${t}.json`, new URL("../../data/next/", import.meta.url)), JSON.stringify({ basis: con ? "consolidated" : "standalone", quarters, steps, prices: line }));
+writeFileSync(new URL(`nse/${t}.json`, new URL("../../data/next/", import.meta.url)), JSON.stringify({ basis: old ? old.basis : con ? "consolidated" : "standalone", quarters, steps, prices: line }));
 const jump = line.slice(1).map((p, i) => [p[0], p[1] / line[i][1]]).filter((x) => x[1] < 0.72 || x[1] > 1.4);
 console.log(`${t}: ${quarters.length} quarters ${quarters[0]?.period} to ${quarters.at(-1)?.period}, segments ${quarters.at(-1)?.segments.length}, prices ${line.length}, splits ${JSON.stringify(steps.map((s) => [s.date, s.k]))}, jumps ${JSON.stringify(jump)}`);
