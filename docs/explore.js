@@ -86,16 +86,16 @@ export default function explore(kit) {
   function lines({ name, unit, xs, xname, series, foot = "" }) {
     const W = 600, H = 190, vs = series.flatMap((s) => s.ys.filter((y) => y !== null)), lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
     const x = (i) => (i / Math.max(xs.length - 1, 1)) * W, y = (v) => (1 - (v - lo + pad) / (hi - lo + 2 * pad)) * H, id = held.push({ xs, xname, unit, series, y: (v) => (y(v) / H) * 100 }) - 1;
-    const d = (ys) => { let p = "", up = false; ys.forEach((v, i) => { if (v === null) { up = false; return; } p += `${up ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`; if (!up && ys[i + 1] == null) p += "h0.01"; up = true; }); return p; };
+    const d = (ys) => { let p = "", up = false; ys.forEach((v, i) => { if (v === null) { up = false; return; } if (!up && ys[i + 1] == null) return; p += `${up ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`; up = true; }); return p; };
     return `<article class="ml" data-l="${id}"><h3>${esc(name)}</h3><p class="per"></p><div class="mplot"><div class="area"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${lo < 0 && hi > 0 ? `<line x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>` : ""}${series.map((s) => `<path pathLength="1" style="stroke:${s.ink}" d="${d(s.ys)}"/>`).join("")}</svg><i class="hair" hidden></i>${series.map((s) => `<i class="pt" style="background:${s.ink}"></i>`).join("")}</div><ul class="tags">${series.map((s) => `<li><i style="background:${s.ink}"></i><span>${esc(s.short)}</span><b></b></li>`).join("")}</ul></div><p class="ends"><span>${esc(xname(xs[0]))}</span><span>${esc(xname(xs.at(-1)))}</span></p>${foot ? `<p class="caveat">${esc(foot)}</p>` : ""}</article>`;
   }
   function bindLines(root) {
     root.querySelectorAll(".ml").forEach((art) => {
-      const c = held[+art.dataset.l], area = art.querySelector(".area"), hair = art.querySelector(".hair"), pts = [...art.querySelectorAll(".pt")], tags = [...art.querySelectorAll(".tags li")], n = c.xs.length;
+      const c = held[+art.dataset.l], area = art.querySelector(".area"), hair = art.querySelector(".hair"), pts = [...art.querySelectorAll(".pt")], tags = [...art.querySelectorAll(".tags li")], n = c.xs.length, far = c.unit.length > 2; // a long unit is said once, above
       const show = (i, on) => {
-        art.querySelector(".per").textContent = c.xname(c.xs[i]); hair.hidden = !on; hair.style.left = `${(i / Math.max(n - 1, 1)) * 100}%`;
+        art.querySelector(".per").textContent = `${c.xname(c.xs[i])}${far ? `, ${c.unit}` : ""}`; hair.hidden = !on; hair.style.left = `${(i / Math.max(n - 1, 1)) * 100}%`;
         const at = c.series.map((s, k) => { let j = i; if (!on) while (j > 0 && s.ys[j] === null) j--; return { k, j, v: s.ys[j] }; }); // at rest, each line's own last value
-        at.forEach(({ k, j, v }) => { pts[k].hidden = v === null; tags[k].classList.toggle("none", v === null); tags[k].querySelector("b").innerHTML = v === null ? "" : unitSay(v, c.unit); if (v !== null) { pts[k].style.left = `${(j / Math.max(n - 1, 1)) * 100}%`; pts[k].style.top = `${c.y(v)}%`; } });
+        at.forEach(({ k, j, v }) => { pts[k].hidden = v === null; tags[k].classList.toggle("none", v === null); tags[k].querySelector("b").innerHTML = v === null ? "" : far ? minus(inr(v)) : unitSay(v, c.unit); if (v !== null) { pts[k].style.left = `${(j / Math.max(n - 1, 1)) * 100}%`; pts[k].style.top = `${c.y(v)}%`; } });
         // names sit beside their lines, pushed apart where lines meet
         const box = area.clientHeight || 190, h = 38, order = at.filter((a) => a.v !== null).map((a) => ({ k: a.k, top: (c.y(a.v) / 100) * box - h / 2 })).sort((a, b) => a.top - b.top);
         order.forEach((o, z) => { o.top = Math.max(o.top, z ? order[z - 1].top + h : -6); }); for (let z = order.length - 1, lim = box + 6 - h; z >= 0; z--) { order[z].top = Math.min(order[z].top, lim); lim = order[z].top - h; }
