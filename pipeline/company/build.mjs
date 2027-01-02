@@ -152,7 +152,7 @@ const squash = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-
 function addTo(m, list) {
   for (const p of list) {
     if (m.points.some((x) => x.period === p.period) || (p.period.length === 4) !== Boolean(m.yearly)) continue;
-    const as = m.unit === "₹ crore" ? [1, 100, 0.1] : m.unit === "MW" ? [1, 1000] : m.unit === "million" ? [1, 0.1, 0.001] : [1]; // the page may print ₹ billion, ₹ million, GW for MW, thousands for million
+    const as = m.unit === "₹ crore" ? [1, 100, 0.1, 0.01] : m.unit === "MW" ? [1, 1000] : m.unit === "million" ? [1, 0.1, 0.001] : [1]; // the page may print ₹ billion, ₹ million, ₹ lakh, GW for MW, thousands for million
     let ok = false; try { ok = p.quote ? squash(((x) => (p.page ? x.split("\f")[p.page - 1] : x))(readFileSync(at(`../raw/${t}/${p.doc}.txt`), "utf8")) || "").includes(squash(p.quote)) && squash(p.quote).length >= 12 && (p.quote.replace(/(\d),(?=\d)/g, "$1").match(/\d+(?:\.\d+)?/g) || []).map(Number).some((n) => as.some((k) => Math.abs(n * k - Math.abs(p.value)) < 1e-6 * Math.abs(p.value))) : as.some((k) => stands(t, p.doc, p.page, { [p.period]: +(p.value / k).toFixed(4) }) === null); } catch {}
     if (ok) m.points.push({ period: p.period, value: p.value, quote: p.quote || "", ...src(p) }); else odd.push(`${m.name}: ${p.period}=${p.value} could not be proven, not added`);
   }
