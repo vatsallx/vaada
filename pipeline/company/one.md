@@ -9,4 +9,7 @@ Company T has no page yet. Read `pipeline/company/read.md` first: every rule the
 5. At least 4 quarters in a row or 3 years, and not ended more than 3 quarters ago. If a company truly publishes little, a short honest page is right.
 6. One `mix` or two if the documents print shares for the newest period.
 
+7. Put the unit in the unit, never in the name: "Gas sold" in "million cubic metres", not "Gas sold, MMSCM". Spell out short forms in names and parts ("Participating", not "Par").
+8. In a results filing that lists divisions, take the whole division from the total table, not its share of one segment; money billed between divisions is not sales.
+
 Write only `data/next/work/T.sheet.json`; keep temporary files in a folder of your own inside the session scratchpad. Run `node pipeline/company/check2.mjs T` until it lists no errors. No internet, no commits. Reply with one line per company: measures, and anything doubtful.
