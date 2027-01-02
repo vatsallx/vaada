@@ -1,6 +1,6 @@
 # Vaada
 
-Type an Indian listed company's ticker and see what management promised on earnings calls next to what happened.
+Everything public about an Indian listed company, in one place, clear in five minutes. Free, no sign-in: https://vatsallx.github.io/vaada/
 
 ## Run
 
@@ -8,14 +8,22 @@ Type an Indian listed company's ticker and see what management promised on earni
 
 Then open http://localhost:4321. Needs Node 22 or later and `pdftotext` and `tesseract` (`brew install poppler tesseract`). No packages to install.
 
-## What it does
+## What a page shows
 
-- Search covers every NSE-listed company, main board and SME (about 3,260). The list is NSE's public file; `node pipeline/tickers.mjs` refreshes it. Companies listed only on BSE are added from Screener's published sitemap by `node pipeline/bse.mjs`, if they have reported in the last year or so.
-- A company that has been read opens at once with its promises.
-- Any other company opens with its Numbers straight away. That part uses no model: it is one page read from Screener. Its Promises tab says the calls are not read yet and offers to read them.
-- Each page has the promises (kept, missed, dropped, pending) and a Numbers view with the reported results, balance sheet, cash flow, ratios and shareholding.
+Search covers about 5,670 companies on NSE and BSE. Every one has its Numbers: results, balance sheet, cash flow, ratios and shareholding. The larger ones have more:
 
-## How a company is read
+| Part | What it is | Companies |
+|---|---|---|
+| Overview | Price, results, where sales come from, the measures that matter for that kind of business, rivals, owners | 300 |
+| People | Who runs it, pay, court cases, auditors, warning signs | 225 |
+| Timeline | The company's history | 80 |
+| Promises | What management said on earnings calls next to what happened | 125 |
+
+Overview charts and People facts link to the document they came from. Nothing here is a rating or a recommendation.
+
+Where it comes from: company filings on NSE and BSE, annual reports, presentations, call transcripts, and Screener for the Numbers. NSE's public list of companies is refreshed by `node pipeline/tickers.mjs`; companies listed only on BSE are added by `node pipeline/bse.mjs`.
+
+## How promises are read
 
 `node pipeline/run.mjs TICKER` does all of it. The site runs the same command when a new ticker is opened.
 
@@ -39,7 +47,7 @@ Nothing reaches a page unless all of these hold. Checks 1 to 4 are plain code, n
 
 `node pipeline/verify.mjs TICKER file.json` runs checks 1 to 4 on any step 2 or step 3 file.
 
-## The headline number
+## The promises count
 
 "9 of 18 kept" counts promises that have come due: kept, missed and dropped. Pending promises are shown but not counted.
 
@@ -50,7 +58,7 @@ Nothing reaches a page unless all of these hold. Checks 1 to 4 are plain code, n
 
 ## The overview page
 
-Price, market value, results, company measures by quarter, splits and ownership. 225 companies have one. The code is in `pipeline/company/`; what it downloads and works out stays in `data/`, which is not published. It needs a Mac for the step that reads pictures.
+Price, market value, results, company measures by quarter, splits and ownership. 300 companies have one. The code is in `pipeline/company/`; what it downloads and works out stays in `data/`, which is not published. It needs a Mac for the step that reads pictures.
 
 1. `node pipeline/company/all.mjs TICKER` downloads the presentations, results filings, press releases, monthly sales releases, annual report and call transcripts, takes 12 quarters of results from NSE, reads the text inside chart pictures, and lifts every table and chart it can prove. No model. It ends with `data/next/work/TICKER.pack.txt`, a few pages picked out of several hundred.
 2. A model reads that pack by the rules in `pipeline/company/read.md` and points at the lines that answer the measures for that sector (`sectors.mjs`). Most numbers are copied by code, not typed by the model.
