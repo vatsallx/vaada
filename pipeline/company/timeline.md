@@ -41,6 +41,8 @@ A deal's date is the day it took effect or closed, as printed, not the day of th
 A sum the filing writes out in full is rounded: ₹2,92,10,250 is ₹2.92 crore, US$490,320,000 is US$490 million. Rupees printed in millions are shown in crore (₹87,280 million is ₹8,728 crore). Foreign money stays as printed.
 Say where a matter stands now when a later filing tells it (still in force, still not closed, appealed).
 
+Where the filings leave a real gap (the years before a company listed, purchases it never announced), two more sources count: the annual report or prospectus, `src` "AR26:2325" (AR25 where there is no AR26, PROSPECTUS for a new company) with the line number in `data/raw/T/AR26.txt`; and a document saved with its PDF under `data/next/people/T/`, `src` its web address, plus `label` in two or three words ("Annual report 2025"). The quote must stand unbroken in the text: in a page set in columns that usually means one line of one column. Filings come first.
+
 The People page is already checked: before you finish, read `cases`, `changes` and `people` in `data/next/people/T/people.json`. The timeline must agree with it, and a matter told in both gives the latest stage (a ban later put on hold says so). Its `src` and `quote` may be copied as they stand for `also`.
 
 If the filing gives only a month or a year, `date` is "2016-05" or "2016". Never make up the day.
