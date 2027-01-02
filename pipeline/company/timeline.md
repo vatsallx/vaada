@@ -43,6 +43,8 @@ Say where a matter stands now when a later filing tells it (still in force, stil
 
 The People page is already checked: before you finish, read `cases`, `changes` and `people` in `data/next/people/T/people.json`. The timeline must agree with it, and a matter told in both gives the latest stage (a ban later put on hold says so). Its `src` and `quote` may be copied as they stand for `also`.
 
+If the filing gives only a month or a year, `date` is "2016-05" or "2016". Never make up the day.
+
 # The checker's rules
 
 You did not write these events; assume there is a mistake and look for it. For each event open the cited filings again (`timeline.py open T N`; text is in `data/next/timeline/T/docs/N.txt`, N is the filing's place in news.json) and test: does the quote prove the claim itself, not something near it? Was it completed or only agreed? Is the date the day of what `what` says? Is every sentence of `more`, including the plain words that explain a product or a company, right and in a cited filing or plain common knowledge? Who bought, who sold, what share?

@@ -41,7 +41,7 @@ else for (const T of list) {
   };
   for (const e of d.events) {
     const at = `${e.date} ${e.what}`, all = [e, ...(e.also || [])];
-    if (!/^\d{4}-\d\d-\d\d$/.test(e.date) || new Date(e.date) > new Date()) bad.push(`${at}: date`);
+    if (!/^\d{4}(-\d\d){0,2}$/.test(e.date) || new Date(e.date) > new Date()) bad.push(`${at}: date`);
     if (e.what.split(/\s+/).length > 14) bad.push(`${at}: over 14 words`);
     if (/[\u2013\u2014]/.test(e.what + (e.more || ""))) bad.push(`${at}: long dash`);
     all.forEach((x) => proof(x, at));
