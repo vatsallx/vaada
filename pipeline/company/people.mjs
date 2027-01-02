@@ -4,6 +4,10 @@
 //   node pipeline/company/people.mjs build T…   writes public.json, only if verdict.json approves exactly this people.json
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
+// what a source is, in words, where its web address would mean nothing to a reader
+const SITES = [[/indiankanoon\.org\/doc|legalmeet\.in\/judgment|courtkutchehry\.com\/judg|barandbench.*\.pdf|USCOURTS/i, "Court order"], [/itat\.gov\.in/, "Tax tribunal order"], [/cci\.gov\.in.*order/i, "Competition Commission order"],
+  [/RHP|dhrp/, "Prospectus"], [/placement-document/i, "Share sale document"], [/annual[-_%20 ]*report/i, "Annual report"],
+  [/thehindubusinessline\.com/, "BusinessLine"], [/thehindu\.com/, "The Hindu"], [/timesofindia/, "The Times of India"], [/deccanherald/, "Deccan Herald"], [/thesamaja\.com/, "PTI, in The Samaja"], [/asianetnews\.com/, "Asianet Newsable"]];
 const [mode, ...list] = process.argv.slice(2), ROOT = new URL("../../data/", import.meta.url);
 const text = (p) => readFileSync(new URL(p, ROOT), "utf8"), flat = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "");
 function files(dir) { return readdirSync(dir).flatMap((f) => { const p = `${dir}/${f}`; return statSync(p).isDirectory() ? files(p) : [p]; }); }
@@ -31,7 +35,7 @@ for (const T of list) {
   const v = existsSync(new URL(`${D}verdict.json`, ROOT)) ? JSON.parse(text(`${D}verdict.json`)) : {};
   if (mode !== "preview" && (v.print !== print || v.ok !== true || bad.length)) { console.log(`${T} NOT built: ${bad.length ? "facts without proof" : "not approved as it stands"}`); continue; }
   const report = JSON.parse(text(`${D}reports.json`)).data.find((r) => r.toYr === "2026")?.fileName;
-  const link = (s) => (s.startsWith("AR26") ? report : s), name = (s) => (s.startsWith("AR26") ? "Annual report 2026" : /sci\.gov\.in/.test(s) ? "Supreme Court of India" : /1764314864285/.test(s) ? "Prospectus" : /(livelaw|livelawbiz|lawbeat)\.in|livelawbiz\.com/.test(s) && /\.pdf/i.test(s) ? "Court order" : /myneta\.info/.test(s) ? "Election affidavit" : /sebi\.gov\.in/.test(s) ? "SEBI order" : /prospectus/i.test(s) ? "Prospectus" : /nse(archives|india)|bseindia/.test(s) ? "Exchange filing" : new URL(s).hostname.replace(/^www\./, ""));
+  const link = (s) => (s.startsWith("AR26") ? report : s), name = (s) => (s.startsWith("AR26") ? "Annual report 2026" : /sci\.gov\.in/.test(s) ? "Supreme Court of India" : /1764314864285/.test(s) ? "Prospectus" : /(livelaw|livelawbiz|lawbeat)\.in|livelawbiz\.com/.test(s) && /\.pdf/i.test(s) ? "Court order" : /myneta\.info/.test(s) ? "Election affidavit" : /sebi\.gov\.in/.test(s) ? "SEBI order" : /prospectus/i.test(s) ? "Prospectus" : /nse(archives|india)|bseindia|bsmedia\.business-standard/.test(s) ? "Exchange filing" : SITES.find(([r]) => r.test(s))?.[1] ?? new URL(s).hostname.replace(/^www\./, ""));
   const cite = (x) => x && Object.fromEntries(Object.entries(x).filter(([k]) => k !== "src").map(([k, y]) => [k, Array.isArray(y) ? y.map((z) => (z && typeof z === "object" ? cite(z) : z)) : y && typeof y === "object" ? cite(y) : y]).concat(x.src ? [["url", link(x.src)], ["label", name(x.src)]] : []));
   // stage, amount and seriousness of each case: in the file itself, or in marks.json for the first five, read before the fields existed
   const marks = existsSync(new URL(`${D}marks.json`, ROOT)) ? JSON.parse(text(`${D}marks.json`)) : {};
