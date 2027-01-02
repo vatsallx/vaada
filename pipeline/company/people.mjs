@@ -9,7 +9,10 @@ const text = (p) => readFileSync(new URL(p, ROOT), "utf8"), flat = (s) => String
 function files(dir) { return readdirSync(dir).flatMap((f) => { const p = `${dir}/${f}`; return statSync(p).isDirectory() ? files(p) : [p]; }); }
 for (const T of list) {
   const D = `next/people/${T}/`, raw = text(`${D}people.json`), d = JSON.parse(raw), print = createHash("sha1").update(raw).digest("hex").slice(0, 12);
-  const ar = text(`raw/${T}/AR26.txt`).split("\n"), held = files(new URL(D, ROOT).pathname.replace(/\/$/, "").replace(/%20/g, " ")).filter((f) => /\.(txt|html?|md)$/.test(f) && !/\/ar\.txt$/.test(f)).map((f) => flat(readFileSync(f, "utf8")));
+  const ar = text(`raw/${T}/AR26.txt`).split("\n"), all = files(new URL(D, ROOT).pathname.replace(/\/$/, "").replace(/%20/g, " ")), base = (f) => f.split("/").pop(), stem = (f) => base(f).replace(/\.[^.]*$/, "");
+  // text made from a document counts only if the document is there too; words a reader typed in are not proof
+  const kept = new Set(all.filter((f) => /\.(pdf|html?|json|xml|png|jpe?g)$/i.test(f)).map(stem)), held = [], typed = [];
+  for (const f of all) { if (!/\.(txt|html?|md)$/.test(f) || /\/ar\.txt$/.test(f)) continue; const raw = readFileSync(f, "utf8"); (/\.html?$/.test(f) || raw.includes("\f") || base(f) === "filings.txt" || kept.has(stem(f)) ? held : typed).push(flat(raw)); }
   const bad = [], look = []; let n = 0;
   const walk = (x, at) => {
     if (Array.isArray(x)) return x.forEach((y, i) => walk(y, `${at}[${y?.name || i}]`));
@@ -19,7 +22,7 @@ for (const T of list) {
       if (q.length < 8 || !x.src) bad.push(`${at}: no quote or source`);
       else if (m) { if (!flat(ar.slice(Math.max(0, m[1] - 41), +m[1] + 60).join(" ")).includes(q)) look.push(`${at}: not word for word near ${x.src}: "${x.quote.slice(0, 90)}"`); }
       else if (!/^https:\/\//.test(x.src)) bad.push(`${at}: source is not a link`);
-      else if (!held.some((h) => h.includes(q))) look.push(`${at}: not in a saved file: ${x.src}`);
+      else if (!held.some((h) => h.includes(q))) look.push(typed.some((h) => h.includes(q)) ? `${at}: only in text with no original beside it, run orphans.py ${T}: ${x.src}` : `${at}: not in a saved file: ${x.src}`);
     }
     for (const [k, y] of Object.entries(x)) walk(y, `${at}.${k}`);
   };
