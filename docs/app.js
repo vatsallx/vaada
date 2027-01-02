@@ -152,8 +152,9 @@ function home() {
     const rank = (c) => {
       const name = c[1].toUpperCase();
       if (c[0] === t || c[2] === t) return 0; // c[2]: BSE code
+      const known = t.length > 2 && BRANDS[c[0]]?.split("|").find((b) => b.startsWith(t)); if (known) return known === t ? 0 : 2;
       if (c[0].startsWith(t)) return 1;
-      if (name.startsWith(t)) return 2;
+      if (name.startsWith(t)) return t.length > 2 ? 1 : 2;
       if (name.includes(" " + t)) return 3;
       return name.includes(t) || c[0].includes(t) ? 4 : 9;
     };
@@ -216,6 +217,8 @@ function steps(points) {
 const unitSay = (v, unit) => { const m = v < 0 ? "\u2212" : "", n = inr(Math.abs(v)), s = m + n; return unit === "%" ? `${s}<small>%</small>` : unit === "₹" ? `${m}₹${n}` : unit.startsWith("₹ ") ? `${m}₹${n}<small>${esc(unit.slice(2))}</small>` : unit.startsWith("US$") ? `${m}$${n}<small>${esc(unit.slice(3).trim())}</small>` : `${s}${unit ? `<small>${esc(unit)}</small>` : ""}`; };
 
 const charts = []; // what each drawn chart holds, by number
+// names people know a company by that are not in its listed name: brands, short forms, old names
+const BRANDS = { ETERNAL: "ZOMATO|BLINKIT|HYPERPURE", SWIGGY: "INSTAMART", POLICYBZR: "POLICYBAZAAR|POLICY BAZAAR|PAISABAZAAR", PAGEIND: "JOCKEY|SPEEDO", UBL: "KINGFISHER|HEINEKEN", UNITDSPR: "JOHNNIE WALKER|DIAGEO|MCDOWELL", NESTLEIND: "MAGGI|NESCAFE|KITKAT", TITAN: "TANISHQ|FASTRACK|CARATLANE|TITAN EYE", TRENT: "ZUDIO|WESTSIDE", EICHERMOT: "ROYAL ENFIELD|BULLET", ADANIENSOL: "ADANI TRANSMISSION", LTM: "LTIMINDTREE|MINDTREE|LTI", MOTHERSON: "MOTHERSON SUMI", ZYDUSLIFE: "CADILA", MFSL: "MAX LIFE|AXIS MAX LIFE", HINDUNILVR: "HUL|DOVE|SURF EXCEL", DRREDDY: "DR REDDY|DR. REDDY", PWL: "PHYSICS WALLAH|PW", CPPLUS: "CP PLUS", RBA: "BURGER KING", JUBLFOOD: "DOMINOS|DOMINO'S|POPEYES", DEVYANI: "KFC|PIZZA HUT", SAPPHIRE: "KFC|PIZZA HUT", WESTLIFE: "MCDONALDS|MCDONALD'S", TMPV: "JAGUAR|LAND ROVER|JLR", NAUKRI: "99ACRES|JEEVANSATHI|SHIKSHA", SAMMAANCAP: "INDIABULLS HOUSING", IDEA: "VI|VODAFONE", SBIN: "SBI", LT: "L&T|LARSEN", ABFRL: "PANTALOONS", DMART: "D-MART|D MART", PIDILITIND: "FEVICOL|FEVIKWIK", BRITANNIA: "GOOD DAY|MARIE GOLD", MARICO: "PARACHUTE|SAFFOLA", ITC: "AASHIRVAAD|SUNFEAST|CLASSMATE", TATACONSUM: "TATA TEA|TETLEY|TATA SALT" };
 function chart({ name, note = "", unit, draw, points, color }) {
   if (!points?.length) return ""; // nothing reported, nothing drawn
   const s = steps(points), id = charts.push({ s, unit, points }) - 1, last = s.length - 1, n = s.length;
