@@ -262,7 +262,14 @@ function overviewHtml(v) {
     ${part("How it runs", v.measures.length ? two(v.measures.map(chart)) : "")}
     ${part("Who it sells through", v.facts.some((f) => f.name === "Dealers") ? `<dl class="key facts3">${v.facts.map((f) => `<div><dt>${esc(f.name)}</dt><dd>${esc(typeof f.value === "number" ? inr(f.value) : f.value)}</dd></div>`).join("")}</dl><p class="by"><a href="${esc(v.facts[0].url)}" target="_blank" rel="noopener">${esc(v.facts[0].label)}</a></p>` : "")}
     ${part("Rivals", peers)}
-    ${part("Owners", v.owners ? `<div class="two one">${ring({ ...v.owners, title: "" })}</div>` : "")}`;
+    ${part("Owners", v.owners ? `<div class="two one">${ring({ ...v.owners, title: "" })}</div>` : "")}
+    ${part("The story so far", storyHtml(v.story || []))}`;
+}
+
+// how the company became what it is: newest first, each year written once
+function storyHtml(xs, keep = 6) {
+  const cut = xs.length > keep + 1, year = (x) => x?.date.slice(0, 4);
+  return xs.length ? `<ol class="whos story">${xs.map((x, i) => `<li class="${cut && i >= keep ? "rest " : ""}who"><button type="button" class="wrow" aria-expanded="false"><span class="yr">${year(x) === year(xs[i - 1]) ? "" : year(x)}</span><span class="w1">${esc(x.what)}</span></button><div class="more"><div><div class="inner"><div class="wide1">${x.more ? `<p>${esc(x.more)}</p>` : ""}<p class="by"><span>${day(x.date)}</span>${x.from.map(([url, name]) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)}</a>`).join("")}</p></div></div></div></div></li>`).join("")}</ol>${cut ? `<p class="next"><button type="button" class="unfold">${xs.length - keep} more</button></p>` : ""}` : "";
 }
 
 const rupees = (p) => `₹${p.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, moved = (p, from) => { const ch = ((p - from) / from) * 100; const n = Math.abs(ch).toFixed(1); return `${n === "0.0" ? "" : ch < 0 ? "\u2212" : "+"}${n}%`; };
@@ -517,7 +524,7 @@ function company(hit, c, quiet) {
   if (!quiet) scrollTo(0, 0);
   follow(name.replace(/ (Limited|Ltd\.?)$/i, ""), v);
   const root = app.firstElementChild, box = (v) => root.querySelector(`[data-p="${v}"]`), arrive = {};
-  if (v) { box("overview").innerHTML = overviewHtml(v); const move = priceLine(box("overview"), v, root.querySelector(".quote")); livePrice(ticker, root, (n) => { move(n); if (n && hereBtn.lastElementChild.tagName === "SPAN") hereBtn.lastElementChild.textContent = rupees(v.close.price); }); bindOverview(box("overview")); }
+  if (v) { box("overview").innerHTML = overviewHtml(v); bindPeople(box("overview")); const move = priceLine(box("overview"), v, root.querySelector(".quote")); livePrice(ticker, root, (n) => { move(n); if (n && hereBtn.lastElementChild.tagName === "SPAN") hereBtn.lastElementChild.textContent = rupees(v.close.price); }); bindOverview(box("overview")); }
   else livePrice(ticker, root, (n) => { const q = root.querySelector(".quote"); if (!n) return q.classList.contains("waits") && q.remove(); if (!q) return; q.querySelector(".now").textContent = rupees(n.price); q.querySelector(".chg").textContent = moved(n.price, n.before); q.querySelector(".since").textContent = n.open ? clock(n.at) : day(dateOf(n.at)); q.classList.remove("waits"); });
   if (d) { box("promises").innerHTML = promisesHtml(d); arrive.promises = bindPromises(box("promises"), d); }
   else if (!PUBLIC) { box("promises").innerHTML = `<h2 class="step">Calls not read yet</h2><button type="button" class="go">Connect Claude</button>`; box("promises").querySelector(".go").addEventListener("click", () => swap(() => wait(hit))); }
