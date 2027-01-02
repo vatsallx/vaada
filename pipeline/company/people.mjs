@@ -13,7 +13,9 @@ const text = (p) => readFileSync(new URL(p, ROOT), "utf8"), flat = (s) => String
 function files(dir) { return readdirSync(dir).flatMap((f) => { const p = `${dir}/${f}`; return statSync(p).isDirectory() ? files(p) : [p]; }); }
 for (const T of list) {
   const D = `next/people/${T}/`, raw = text(`${D}people.json`), d = JSON.parse(raw), print = createHash("sha1").update(raw).digest("hex").slice(0, 12);
-  const ar = text(`raw/${T}/AR26.txt`).split("\n"), all = files(new URL(D, ROOT).pathname.replace(/\/$/, "").replace(/%20/g, " ")), base = (f) => f.split("/").pop(), stem = (f) => base(f).replace(/\.[^.]*$/, "");
+  // the main document: this year's annual report, last year's where companies close their books in December, or the listing document of a new company
+  const DOC = ["AR26", "AR25", "PROSPECTUS"].find((a) => existsSync(new URL(`raw/${T}/${a}.txt`, ROOT))), isDoc = (s) => s.startsWith(`${DOC}:`);
+  const ar = text(`raw/${T}/${DOC}.txt`).split("\n"), all = files(new URL(D, ROOT).pathname.replace(/\/$/, "").replace(/%20/g, " ")), base = (f) => f.split("/").pop(), stem = (f) => base(f).replace(/\.[^.]*$/, "");
   // text made from a document counts only if the document is there too; words a reader typed in are not proof
   const kept = new Set(all.filter((f) => /\.(pdf|html?|json|xml|png|jpe?g)$/i.test(f)).map(stem)), held = [], typed = [];
   for (const f of all) { if (!/\.(txt|html?|md)$/.test(f) || /\/ar\.txt$/.test(f)) continue; const raw = readFileSync(f, "utf8"); (/\.html?$/.test(f) || raw.includes("\f") || base(f) === "filings.txt" || kept.has(stem(f)) ? held : typed).push(flat(raw)); }
@@ -22,7 +24,7 @@ for (const T of list) {
     if (Array.isArray(x)) return x.forEach((y, i) => walk(y, `${at}[${y?.name || i}]`));
     if (!x || typeof x !== "object") return;
     if ("quote" in x || "src" in x) {
-      n++; const q = flat(x.quote || ""), m = /^AR26:(\d+)/.exec(x.src || "");
+      n++; const q = flat(x.quote || ""), m = isDoc(x.src || "") && /:(\d+)/.exec(x.src);
       if (q.length < 8 || !x.src) bad.push(`${at}: no quote or source`);
       else if (m) { if (!flat(ar.slice(Math.max(0, m[1] - 41), +m[1] + 60).join(" ")).includes(q)) look.push(`${at}: not word for word near ${x.src}: "${x.quote.slice(0, 90)}"`); }
       else if (!/^https:\/\//.test(x.src)) bad.push(`${at}: source is not a link`);
@@ -34,8 +36,9 @@ for (const T of list) {
   if (mode === "check") { console.log(`${T} ${print}: ${d.people.length} people, ${d.changes.length} changes, ${d.cases.length} cases, ${n} facts; ${bad.length} bad, ${look.length} to look at`); [...bad, ...look].forEach((b) => console.log("  " + b)); continue; }
   const v = existsSync(new URL(`${D}verdict.json`, ROOT)) ? JSON.parse(text(`${D}verdict.json`)) : {};
   if (mode !== "preview" && (v.print !== print || v.ok !== true || bad.length)) { console.log(`${T} NOT built: ${bad.length ? "facts without proof" : "not approved as it stands"}`); continue; }
-  const report = JSON.parse(text(`${D}reports.json`)).data.find((r) => r.toYr === "2026")?.fileName;
-  const link = (s) => (s.startsWith("AR26") ? report : s), name = (s) => (s.startsWith("AR26") ? "Annual report 2026" : /sci\.gov\.in/.test(s) ? "Supreme Court of India" : /1764314864285/.test(s) ? "Prospectus" : /(livelaw|livelawbiz|lawbeat)\.in|livelawbiz\.com/.test(s) && /\.pdf/i.test(s) ? "Court order" : /myneta\.info/.test(s) ? "Election affidavit" : /sebi\.gov\.in/.test(s) ? "SEBI order" : /prospectus/i.test(s) ? "Prospectus" : /nse(archives|india)|bseindia|bsmedia\.business-standard/.test(s) ? "Exchange filing" : SITES.find(([r]) => r.test(s))?.[1] ?? new URL(s).hostname.replace(/^www\./, ""));
+  const listing = { JPL: "https://www.morganstanley.com/content/dam/msdotcom/en/indiaofferdocuments/pdfs/Jio_Platforms_Limited_Red_Herring_Prospectus.pdf", VAML: "https://www.vedantalimited.com/uploads/shareholder-information/scheme-arrangement/Information-Memorandum-of-Vedanta-Aluminium.pdf" }[T];
+  const report = DOC === "PROSPECTUS" ? listing : JSON.parse(text(`${D}reports.json`)).data.find((r) => r.toYr === `20${DOC.slice(2)}`)?.fileName;
+  const link = (s) => (isDoc(s) ? report : s), name = (s) => (isDoc(s) ? (DOC !== "PROSPECTUS" ? `Annual report 20${DOC.slice(2)}` : T === "VAML" ? "Listing document" : "Prospectus") : /sci\.gov\.in/.test(s) ? "Supreme Court of India" : /1764314864285/.test(s) ? "Prospectus" : /(livelaw|livelawbiz|lawbeat)\.in|livelawbiz\.com/.test(s) && /\.pdf/i.test(s) ? "Court order" : /myneta\.info/.test(s) ? "Election affidavit" : /sebi\.gov\.in/.test(s) ? "SEBI order" : /prospectus/i.test(s) ? "Prospectus" : /nse(archives|india)|bseindia|bsmedia\.business-standard/.test(s) ? "Exchange filing" : SITES.find(([r]) => r.test(s))?.[1] ?? new URL(s).hostname.replace(/^www\./, ""));
   const cite = (x) => x && Object.fromEntries(Object.entries(x).filter(([k]) => k !== "src").map(([k, y]) => [k, Array.isArray(y) ? y.map((z) => (z && typeof z === "object" ? cite(z) : z)) : y && typeof y === "object" ? cite(y) : y]).concat(x.src ? [["url", link(x.src)], ["label", name(x.src)]] : []));
   // stage, amount and seriousness of each case: in the file itself, or in marks.json for the first five, read before the fields existed
   const marks = existsSync(new URL(`${D}marks.json`, ROOT)) ? JSON.parse(text(`${D}marks.json`)) : {};

@@ -1,9 +1,11 @@
 """Cuts what a reader needs about the people: python3 -I pipeline/company/people.py T
 Writes data/next/people/T/ar.txt (parts of the annual report, with line numbers) and filings.txt."""
-import json, re, sys
+import json, os, re, sys
 T = sys.argv[1]; D = f'data/next/people/{T}/'
-L = open(f'data/raw/{T}/AR26.txt', errors='ignore').read().split('\n')
-WANT = r'years of experience|brief (profile|resume)|board of directors|key managerial person|remuneration of|ratio of (the )?remuneration|inter-se|related to (any|each)|relative of|resign|cessation|ceased to be|other directorship|qualification|alumn|graduate|chartered accountant|show cause|penalt|adjudicat|criminal|sebi order|strictures|qualified opinion|emphasis of matter|disputed|contingent liab|founder'
+AR = next(f'data/raw/{T}/{a}.txt' for a in ('AR26', 'AR25', 'PROSPECTUS') if os.path.exists(f'data/raw/{T}/{a}.txt'))  # calendar year companies file AR25 last
+L = open(AR, errors='ignore').read().split('\n')
+EXTRA = '|outstanding litigation|criminal proceeding|regulatory proceeding|tax proceeding|economic offence|our management' if 'PROSPECTUS' in AR else ''
+WANT = r'years of experience|brief (profile|resume)|board of directors|key managerial person|remuneration of|ratio of (the )?remuneration|inter-se|related to (any|each)|relative of|resign|cessation|ceased to be|other directorship|qualification|alumn|graduate|chartered accountant|show cause|penalt|adjudicat|criminal|sebi order|strictures|qualified opinion|emphasis of matter|disputed|contingent liab|founder' + EXTRA
 score = [len(re.findall(WANT, x.lower())) for x in L]
 keep = set()
 for i, s in enumerate(score):

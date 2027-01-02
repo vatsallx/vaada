@@ -1,5 +1,5 @@
 """Opens the filings whose one-line description says nothing ("General Updates") and keeps the legal ones.
-python3 -I pipeline/company/late.py list | run [T ...] : writes data/next/people/_late/T.json"""
+python3 -I pipeline/company/late.py list | run [T ...] | retry [T ...] : writes data/next/people/_late/T.json"""
 import json, re, sys, os, glob, subprocess, concurrent.futures as cf, datetime as dt
 src = open('pipeline/company/people.py').read(); ns = {}
 exec(src[src.index('GROUP ='):src.index('R = {k')], {}, ns)
@@ -14,10 +14,10 @@ def items(t):
         says = re.sub(r'(has )?(informed|submitted to) the exchange (about|regarding)?|general updates?|updates?|limited|ltd\.?|the company', '', txt, flags=re.I)
         vague = len(says.split()) <= 8
         if (x.get('attchmntFile') or '').lower().endswith('.pdf') and (vague or LEGAL.search(txt)): yield str(day), x['attchmntFile'], txt
-def read(job):
+def read(job, secs='40', size='12000000'):
     day, url, txt = job
     try:
-        b = subprocess.run(['curl', '-s', '-m', '40', '--max-filesize', '12000000', '-A', 'vaada/0.1', url], capture_output=True).stdout
+        b = subprocess.run(['curl', '-s', '-m', secs, '--max-filesize', size, '-A', 'vaada/0.1', url], capture_output=True).stdout
         if b[:4] != b'%PDF': return dict(day=day, url=url, bad='no pdf')
         s = subprocess.run(['pdftotext', '-layout', '-l', '5', '-', '-'], input=b, capture_output=True, timeout=40).stdout.decode('utf8', 'ignore')
     except Exception as e: return dict(day=day, url=url, bad=type(e).__name__)
@@ -30,6 +30,17 @@ if __name__ == '__main__':
     T = sys.argv[2:] or sorted(f.split('/')[3] for f in glob.glob('data/next/people/*/news.json'))
     if sys.argv[1] == 'list':
         n = {t: len(list(items(t))) for t in T}; print(sum(n.values()), sorted(n.items(), key=lambda a: -a[1])[:12]); sys.exit()
+    if sys.argv[1] == 'retry':  # files that did not open the first time: slower and larger
+        def again(x): return read((x['day'], x['url'], ''), '150', '80000000') if x.get('bad') not in (None, 'scan') else x
+        with cf.ThreadPoolExecutor(3) as ex:
+            for t in T:
+                o = f'data/next/people/_late/{t}.json'
+                if not os.path.exists(o): continue
+                r = json.load(open(o)); n = sum(x.get('bad') not in (None, 'scan') for x in r)
+                if not n: continue
+                r = list(ex.map(again, r)); json.dump(r, open(o, 'w'), ensure_ascii=False, indent=1)
+                print(t, 'retried', n, 'still bad', [x['url'] for x in r if x.get('bad') not in (None, 'scan')], flush=True)
+        sys.exit()
     with cf.ThreadPoolExecutor(4) as ex:
         for t in T:
             o = f'data/next/people/_late/{t}.json'
