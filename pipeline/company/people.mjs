@@ -35,10 +35,11 @@ for (const T of list) {
   const cite = (x) => x && Object.fromEntries(Object.entries(x).filter(([k]) => k !== "src").map(([k, y]) => [k, Array.isArray(y) ? y.map((z) => (z && typeof z === "object" ? cite(z) : z)) : y && typeof y === "object" ? cite(y) : y]).concat(x.src ? [["url", link(x.src)], ["label", name(x.src)]] : []));
   // stage, amount and seriousness of each case: in the file itself, or in marks.json for the first five, read before the fields existed
   const marks = existsSync(new URL(`${D}marks.json`, ROOT)) ? JSON.parse(text(`${D}marks.json`)) : {};
-  const cases = d.cases.map((c) => ({ ...cite(c), ...(c.stage ? {} : marks[c.what]) }));
+  const cases = d.cases.map((c) => ({ ...cite(c), what: c.what.replace(/\.$/, ""), ...(c.stage ? {} : marks[c.what]) }));
   if (cases.some((c) => !c.stage)) { console.log(`${T} NOT built: a case without a stage`); continue; }
   const changes = d.changes.map(cite), auditor = cite(d.auditor), view = JSON.parse(text(`next/view/${T}.json`));
-  const year = view.quarters.slice(-4).reduce((s, q) => s + (q.profit || 0), 0), sales = view.quarters.slice(-4).reduce((s, q) => s + (q.sales || 0), 0), oneOff = view.quarters.slice(-4).some((q) => q.profit < 0) && view.quarters.slice(-4).some((q) => q.profit > q.sales), size = year > 0 && !oneOff ? year : sales * 0.05, now = Date.now(), months = (iso) => (now - new Date(iso)) / 2.63e9;
+  const year = view.quarters.slice(-4).reduce((s, q) => s + (q.profit || 0), 0), sales = view.quarters.slice(-4).reduce((s, q) => s + (q.sales || 0), 0), oneOff = view.quarters.slice(-4).some((q) => q.profit < 0) && view.quarters.slice(-4).some((q) => q.profit > q.sales), fy = view.quarters.filter((q) => +q.period.slice(4) === Math.max(...view.quarters.filter((z) => z.period.startsWith("Q4")).map((z) => +z.period.slice(4)))), last = fy.length === 4 && !fy.some((q) => q.profit > q.sales) ? fy.reduce((s, q) => s + (q.profit || 0), 0) : 0, // one bad quarter must not turn every old dispute into a warning sign
+    size = Math.max(year > 0 && !oneOff ? year : 0, last) || sales * 0.05, now = Date.now(), months = (iso) => (now - new Date(iso)) / 2.63e9;
   // warning signs, by rule and never by opinion
   // a case is large when it passes 5% of a year's profit; after a loss, a year's profit is taken as 5% of sales, as it is when one freak quarter turns a loss into a profit
   const TOP = /^(part-time |non-executive |executive |interim )*chair|chief executive|\bCEO\b|managing director|chief financial/i, signs = [];
