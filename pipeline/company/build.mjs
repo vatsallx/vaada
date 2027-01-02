@@ -113,6 +113,7 @@ for (let i = mix.length - 1; i >= 0; i--) { const v = mix[i].parts.map((p) => p.
   if (biz && i >= 0 && mix[i].parts.length === biz.parts.length && mix[i].parts.every((p) => /^others?\b/i.test(p.name) || biz.parts.some((b) => words(b.name).some((w) => words(p.name).includes(w))))) mix.splice(i, 1); }
 }
 for (let i = mix.length - 1; i > 0; i--) if (mix.findIndex((m) => m.title === mix[i].title) < i) mix.splice(i, 1); // one split to a name, the filing's first
+for (const m of mix) m.parts = m.parts.filter((p) => p.value >= 0.05 * (m.parts.reduce((a, x) => a + x.value, 0) / 100)); // a slice that would read 0%
 mix.forEach((m) => m.parts.sort((a, b) => /^(others?|rest of the world)$/i.test(a.name) - /^(others?|rest of the world)$/i.test(b.name) || b.value - a.value));
 // who it sells to
 const facts = [], group = /^consol/i.test(y?.basis || ""); const fact = (name, v, old) => v && facts.push({ name, value: v, before: old || null, label: `${y.fy} responsibility report${group ? "" : ", parent company only"}`, url: y.url });
