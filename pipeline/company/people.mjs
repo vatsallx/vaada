@@ -60,7 +60,7 @@ for (const T of list) {
   const load = (f) => { try { return JSON.parse(text(`${D}${f}`)).data || []; } catch { return null; } }, pl = (load("pledge.json") || [])[0], owned = pl && +pl.percPromoterHolding > 0;
   const deals = load("trades12.json")?.filter((x) => /promoter|director|key manag/i.test(x.personCategory) && /^Market (Purchase|Sale)$/.test(x.acqMode)), sum = (m) => deals && +(deals.filter((x) => x.acqMode === m).reduce((s, x) => s + +x.secVal, 0) / 1e7).toFixed(2);
   const shares = { pledged: owned ? +pl.percPromoterShares : undefined, at: pl?.shp, bought: sum("Market Purchase"), sold: sum("Market Sale") };
-  if (shares.pledged >= 10) signs.push({ say: `Founders have pledged ${shares.pledged}% of their shares`, to: "shares" });
+  if (shares.pledged >= 10) signs.push({ say: `Main owners have pledged ${shares.pledged}% of their shares`, when: shares.at ? new Date(`${shares.at} UTC`).toISOString().slice(0, 10) : undefined, to: "shares" });
   writeFileSync(new URL(`${D}public.json`, ROOT), JSON.stringify({ signs, people: d.people.map(cite), changes, cases: order.map(([c]) => c), auditor, shares }));
   console.log(`   yearly profit ${Math.round(year)}; signs: ${signs.map((s) => s.say + (s.crore ? ` [${s.crore}]` : "")).join(" | ") || "none"}; ${JSON.stringify(shares)}`);
   console.log(`${T} built`);
