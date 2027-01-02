@@ -147,7 +147,8 @@ function home() {
     const t = q.value.trim().toUpperCase();
     const mine = t ? [] : watched().map((w) => tickers.find((c) => c[0] === w)).filter(Boolean);
     if (mine.length) return mine.slice(0, 12);
-    if (!t) return tickers.filter((c) => built.has(c[0])).slice(0, 6);
+    const big = [...built.keys()]; // biggest company first
+    if (!t) return big.map((k) => tickers.find((c) => c[0] === k)).filter(Boolean).slice(0, 6);
     const rank = (c) => {
       const name = c[1].toUpperCase();
       if (c[0] === t || c[2] === t) return 0; // c[2]: BSE code
@@ -156,7 +157,7 @@ function home() {
       if (name.includes(" " + t)) return 3;
       return name.includes(t) || c[0].includes(t) ? 4 : 9;
     };
-    return tickers.map((c) => [rank(c), c]).filter((x) => x[0] < 9).sort((a, b) => (PUBLIC ? built.has(b[1][0]) - built.has(a[1][0]) : 0) || a[0] - b[0] || built.has(b[1][0]) - built.has(a[1][0]) || a[1][0].length - b[1][0].length).slice(0, 6).map((x) => x[1]);
+    return tickers.map((c) => [rank(c), c]).filter((x) => x[0] < 9).sort((a, b) => (PUBLIC ? built.has(b[1][0]) - built.has(a[1][0]) : 0) || a[0] - b[0] || built.has(b[1][0]) - built.has(a[1][0]) || big.indexOf(a[1][0]) - big.indexOf(b[1][0]) || a[1][0].length - b[1][0].length).slice(0, 6).map((x) => x[1]);
   };
   const paint = (animate) => {
     shown = match();

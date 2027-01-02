@@ -42,6 +42,9 @@ const index = json("index").map((c) => ({ ...c, view: (READY.has(c.ticker) && ex
 // a company whose overview is ready before its calls have been read for promises
 const done = new Set(index.map((c) => c.ticker)), only = new Set();
 for (const [ticker, company] of json("tickers")) if (READY.has(ticker) && !done.has(ticker) && existsSync(new URL(`${encodeURIComponent(ticker)}.json`, VIEW))) { index.push({ ticker, company, view: true }); only.add(ticker); }
+// biggest first: the home page opens on the first few, and search settles ties by this order
+const size = (t) => { try { return +viewOf(t).ratios.find((r) => r.name === "Market value").value.replace(/[^0-9.]/g, "") || 0; } catch { return 0; } };
+{ const by = new Map(index.map((c) => [c.ticker, c.view ? size(c.ticker) : 0])); index.sort((a, b) => by.get(b.ticker) - by.get(a.ticker)); }
 const company = (t) => (only.has(t) ? { ticker: t, company: index.find((c) => c.ticker === t).company } : json(t));
 // a new version of the script or styles gets a new address, so nobody sees a stale mix
 const stamp = (f) => `${f}?v=${createHash("sha1").update(readFileSync(new URL(f, WEB))).digest("hex").slice(0, 8)}`;
